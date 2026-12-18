@@ -30,6 +30,8 @@ data class DiscoveredDevice(
     val address: String,
     val transport: TransportType,
     val isPairedOrSaved: Boolean = false,
+    val isLiveNearby: Boolean = false,
+    val deviceCategory: String? = null,
     val isConnected: Boolean = false,
     val isGroupOwner: Boolean? = null,
     val rssiDbm: Int? = null,

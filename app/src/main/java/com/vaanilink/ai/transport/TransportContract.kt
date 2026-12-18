@@ -93,6 +93,7 @@ interface PeerTransportManager {
     fun refreshState()
     fun startDiscovery()
     fun stopDiscovery()
+    fun pairAndConnect(device: DiscoveredDevice) = connect(device)
     fun connect(device: DiscoveredDevice)
     fun disconnect()
     suspend fun sendEncodedFrame(encodedFrame: String): Boolean

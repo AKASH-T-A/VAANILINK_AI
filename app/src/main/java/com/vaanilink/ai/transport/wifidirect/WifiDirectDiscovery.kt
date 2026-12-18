@@ -30,6 +30,7 @@ class WifiDirectDiscovery(
     private val onP2pStateChanged: (enabled: Boolean) -> Unit,
     private val onConnectionInfoAvailable: (WifiP2pInfo) -> Unit,
     private val onThisDeviceUpdated: (WifiP2pDevice?) -> Unit,
+    private val onGroupPeerResolved: (peerName: String?, peerAddress: String?) -> Unit = { _, _ -> },
     private val onError: (String) -> Unit
 ) {
     private val _peers = MutableStateFlow<List<DiscoveredDevice>>(emptyList())
@@ -61,6 +62,14 @@ class WifiDirectDiscovery(
                     }
                     onP2pStateChanged(enabled)
                 }
+                WifiP2pManager.WIFI_P2P_DISCOVERY_CHANGED_ACTION -> {
+                    val discoveryState = intent.getIntExtra(
+                        WifiP2pManager.EXTRA_DISCOVERY_STATE,
+                        WifiP2pManager.WIFI_P2P_DISCOVERY_STOPPED
+                    )
+                    _isDiscovering.value =
+                        discoveryState == WifiP2pManager.WIFI_P2P_DISCOVERY_STARTED
+                }
                 WifiP2pManager.WIFI_P2P_PEERS_CHANGED_ACTION -> {
                     if (manager != null && channel != null && hasDiscoveryPermission()) {
                         try {
@@ -91,6 +100,25 @@ class WifiDirectDiscovery(
                                     onConnectionInfoAvailable(info)
                                 }
                             }
+                            if (hasDiscoveryPermission()) {
+                                manager.requestGroupInfo(channel) { group ->
+                                    if (group == null) {
+                                        onGroupPeerResolved(null, null)
+                                    } else {
+                                        val remotePeer = if (group.isGroupOwner) {
+                                            group.clientList.firstOrNull()
+                                        } else {
+                                            group.owner
+                                        }
+                                        val name = remotePeer?.deviceName?.takeIf { it.isNotBlank() }
+                                        val addr = remotePeer?.deviceAddress
+                                        onGroupPeerResolved(name, addr)
+                                        if (addr != null) {
+                                            markConnectedDevice(addr, connected = true)
+                                        }
+                                    }
+                                }
+                            }
                         } catch (se: SecurityException) {
                             onError("Wi-Fi Direct connection info permission denied: ${se.message}")
                         }
@@ -116,6 +144,7 @@ class WifiDirectDiscovery(
         if (receiverRegistered) return
         val filter = IntentFilter().apply {
             addAction(WifiP2pManager.WIFI_P2P_STATE_CHANGED_ACTION)
+            addAction(WifiP2pManager.WIFI_P2P_DISCOVERY_CHANGED_ACTION)
             addAction(WifiP2pManager.WIFI_P2P_PEERS_CHANGED_ACTION)
             addAction(WifiP2pManager.WIFI_P2P_CONNECTION_CHANGED_ACTION)
             addAction(WifiP2pManager.WIFI_P2P_THIS_DEVICE_CHANGED_ACTION)
@@ -189,6 +218,24 @@ class WifiDirectDiscovery(
         _peers.value = emptyList()
     }
 
+    fun markConnectedDevice(address: String?, connected: Boolean) {
+        _peers.value = _peers.value.map { peer ->
+            if (address != null && peer.address == address) {
+                peer.copy(
+                    isConnected = connected,
+                    statusLabel = if (connected) "Connected" else "Available"
+                )
+            } else if (connected) {
+                peer.copy(
+                    isConnected = false,
+                    statusLabel = "Available"
+                )
+            } else {
+                peer
+            }
+        }
+    }
+
     fun hasDiscoveryPermission(): Boolean {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             ContextCompat.checkSelfPermission(
@@ -217,6 +264,8 @@ class WifiDirectDiscovery(
             name = deviceName.ifBlank { "Wi-Fi Peer ($deviceAddress)" },
             address = deviceAddress,
             transport = TransportType.WIFI_DIRECT,
+            isLiveNearby = true,
+            deviceCategory = "Wi-Fi P2P Peer",
             isConnected = status == WifiP2pDevice.CONNECTED,
             isGroupOwner = isGroupOwner,
             statusLabel = statusText

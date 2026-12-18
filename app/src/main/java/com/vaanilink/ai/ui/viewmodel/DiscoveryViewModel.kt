@@ -47,6 +47,7 @@ class DiscoveryViewModel(
     fun startWifiDirectScan() = repository.startWifiDirectDiscovery()
     fun stopWifiDirectScan() = repository.stopWifiDirectDiscovery()
     fun connect(device: DiscoveredDevice) = repository.connectToDevice(device)
+    fun pairAndConnect(device: DiscoveredDevice) = repository.pairAndConnectDevice(device)
     fun disconnect(transport: TransportType) = repository.disconnectTransport(transport)
     fun dismissError() = repository.clearError()
 }

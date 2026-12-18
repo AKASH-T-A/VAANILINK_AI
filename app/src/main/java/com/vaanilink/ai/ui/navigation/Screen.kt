@@ -27,17 +27,21 @@ sealed class Screen(
     data object Settings : Screen("settings", "Settings", Icons.Rounded.Settings)
 
     companion object {
-        val primaryTabs = listOf(Dashboard, Discovery, Messaging, AdaptiveLink, Settings)
-        val allScreens = listOf(
-            Splash,
-            Dashboard,
-            Discovery,
-            Messaging,
-            AdaptiveLink,
-            NetworkMonitoring,
-            MlAnalytics,
-            ExperimentMode,
-            Settings
-        )
+        // Compute dynamically (or lazy) so Screen.<clinit> never reads uninitialized subclass singletons.
+        val primaryTabs: List<Screen>
+            get() = listOf(Dashboard, Discovery, Messaging, AdaptiveLink, Settings)
+
+        val allScreens: List<Screen>
+            get() = listOf(
+                Splash,
+                Dashboard,
+                Discovery,
+                Messaging,
+                AdaptiveLink,
+                NetworkMonitoring,
+                MlAnalytics,
+                ExperimentMode,
+                Settings
+            )
     }
 }

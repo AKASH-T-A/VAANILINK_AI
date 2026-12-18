@@ -49,6 +49,8 @@ class WifiDirectManager(
     private var channel: WifiP2pManager.Channel? = null
     private var localDeviceName: String = Build.MODEL ?: "Android Peer"
     private var pendingPeerName: String? = null
+    private var resolvedGroupPeerName: String? = null
+    private var resolvedGroupPeerAddress: String? = null
     private var p2pEnabledFromBroadcast: Boolean? = null
 
     private val _state = MutableStateFlow(
@@ -76,6 +78,19 @@ class WifiDirectManager(
         },
         onThisDeviceUpdated = { device ->
             updateLocalDeviceInfo(device)
+        },
+        onGroupPeerResolved = { peerName, peerAddress ->
+            resolvedGroupPeerName = peerName
+            resolvedGroupPeerAddress = peerAddress
+            if (peerName != null && _state.value.connectionState == TransportConnectionState.CONNECTED) {
+                _state.update { current ->
+                    current.copy(
+                        connectedDeviceName = peerName,
+                        connectedDeviceAddress = peerAddress ?: current.connectedDeviceAddress,
+                        statusMessage = "Connected to $peerName (${current.roleLabel ?: "Wi-Fi Direct"})"
+                    )
+                }
+            }
         },
         onError = { msg ->
             scope.launch {
@@ -109,18 +124,19 @@ class WifiDirectManager(
             }
         },
         onSocketEstablished = { socket, roleLabel, peerAddress, connectionTimeMs ->
-            val connectedPeer = discovery.peers.value
-                .firstOrNull { it.isConnected }
-                ?.name
+            val connectedPeer = resolvedGroupPeerName
+                ?: discovery.peers.value.firstOrNull { it.isConnected }?.name
                 ?: pendingPeerName
                 ?: peerAddress
+            val resolvedMacOrIp = resolvedGroupPeerAddress ?: peerAddress
+            discovery.markConnectedDevice(resolvedGroupPeerAddress, connected = true)
             messageService.attachSocket(socket)
             _state.update { current ->
                 current.copy(
                     connectionState = TransportConnectionState.CONNECTED,
                     isDiscovering = false,
                     connectedDeviceName = connectedPeer,
-                    connectedDeviceAddress = peerAddress,
+                    connectedDeviceAddress = resolvedMacOrIp,
                     roleLabel = roleLabel,
                     statusMessage = "Connected to $connectedPeer ($roleLabel)",
                     metrics = current.metrics.copy(
@@ -209,13 +225,22 @@ class WifiDirectManager(
         if (channel == null && wifiP2pManager != null && hasWifiDirectHardware()) {
             initializeChannel()
         }
-        val wifiEnabled = p2pEnabledFromBroadcast ?: (wifiManager?.isWifiEnabled == true)
+        val wifiEnabled = (wifiManager?.isWifiEnabled ?: true) && (p2pEnabledFromBroadcast ?: true)
         val availability = when {
             !hasWifiDirectHardware() || wifiP2pManager == null -> HardwareAvailability.NOT_SUPPORTED
             channel == null -> HardwareAvailability.NOT_SUPPORTED
             !discovery.hasDiscoveryPermission() -> HardwareAvailability.PERMISSION_REQUIRED
             wifiEnabled -> HardwareAvailability.SUPPORTED_ENABLED
             else -> HardwareAvailability.SUPPORTED_DISABLED
+        }
+        if (availability == HardwareAvailability.SUPPORTED_ENABLED) {
+            runCatching {
+                wifiP2pManager?.requestConnectionInfo(channel) { info ->
+                    if (info != null && info.groupFormed) {
+                        handleConnectionInfo(info)
+                    }
+                }
+            }
         }
 
         _state.update { current ->
@@ -261,6 +286,31 @@ class WifiDirectManager(
     }
 
     override fun connect(device: DiscoveredDevice) {
+        val current = _state.value
+        if (current.connectionState == TransportConnectionState.CONNECTING) {
+            scope.launch {
+                _events.emit(
+                    TransportEvent.ErrorOccurred(
+                        TransportType.WIFI_DIRECT,
+                        "Already connecting to a single Wi-Fi Direct peer. Cancel or wait first."
+                    )
+                )
+            }
+            return
+        }
+        if (current.connectionState == TransportConnectionState.CONNECTED &&
+            current.connectedDeviceAddress != device.address
+        ) {
+            scope.launch {
+                _events.emit(
+                    TransportEvent.ErrorOccurred(
+                        TransportType.WIFI_DIRECT,
+                        "Already connected to ${current.connectedDeviceName ?: "a peer"}. Disconnect first to connect another Wi-Fi Direct peer."
+                    )
+                )
+            }
+            return
+        }
         discovery.stopDiscovery()
         connection.connectToPeer(device.address, device.name)
     }
@@ -318,6 +368,9 @@ class WifiDirectManager(
     private fun handleGroupDisconnected(reason: String) {
         scope.launch {
             pendingPeerName = null
+            resolvedGroupPeerName = null
+            resolvedGroupPeerAddress = null
+            discovery.markConnectedDevice(null, connected = false)
             messageService.detach()
             connection.closeSocketsOnly()
             _state.update { current ->

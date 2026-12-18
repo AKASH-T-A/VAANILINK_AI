@@ -15,10 +15,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Manages RFCOMM server socket listening (incoming connections) and client socket
- * connection establishment on IO dispatchers without blocking the main thread.
+ * Manages RFCOMM server socket listening (both secure and insecure incoming
+ * connections) and client socket connection establishment on IO dispatchers
+ * without blocking the main thread.
  */
 class BluetoothConnection(
     private val scope: CoroutineScope,
@@ -37,12 +39,16 @@ class BluetoothConnection(
 ) {
     companion object {
         const val SERVICE_NAME = "VaaniLinkRFCOMM"
+        const val INSECURE_SERVICE_NAME = "VaaniLinkRFCOMMInsecure"
         val SERVICE_UUID: UUID = UUID.fromString("8a4d2c10-6b7e-4b92-9f4e-3d5c8b21a701")
+        val INSECURE_SERVICE_UUID: UUID = UUID.fromString("8a4d2c10-6b7e-4b92-9f4e-3d5c8b21a702")
     }
 
-    private var serverSocket: BluetoothServerSocket? = null
-    private var acceptJob: Job? = null
+    private val serverSockets = mutableListOf<BluetoothServerSocket>()
+    private var acceptSecureJob: Job? = null
+    private var acceptInsecureJob: Job? = null
     private var connectJob: Job? = null
+    private val acceptClaimed = AtomicBoolean(false)
 
     @Volatile
     private var activeSocket: BluetoothSocket? = null
@@ -51,22 +57,42 @@ class BluetoothConnection(
     fun startAcceptServer() {
         val adapter = adapterProvider() ?: return
         if (!adapter.isEnabled || !hasConnectPermission()) return
-        if (acceptJob?.isActive == true) return
+        if (acceptSecureJob?.isActive == true || acceptInsecureJob?.isActive == true) return
 
-        acceptJob = scope.launch(Dispatchers.IO) {
+        acceptClaimed.set(false)
+        acceptSecureJob = launchAcceptLoop(adapter, useSecure = true)
+        acceptInsecureJob = launchAcceptLoop(adapter, useSecure = false)
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun launchAcceptLoop(adapter: BluetoothAdapter, useSecure: Boolean): Job {
+        return scope.launch(Dispatchers.IO) {
             var localServer: BluetoothServerSocket? = null
             try {
-                localServer = adapter.listenUsingRfcommWithServiceRecord(SERVICE_NAME, SERVICE_UUID)
-                serverSocket = localServer
+                localServer = if (useSecure) {
+                    adapter.listenUsingRfcommWithServiceRecord(SERVICE_NAME, SERVICE_UUID)
+                } else {
+                    adapter.listenUsingInsecureRfcommWithServiceRecord(
+                        INSECURE_SERVICE_NAME,
+                        INSECURE_SERVICE_UUID
+                    )
+                }
+                synchronized(serverSockets) {
+                    serverSockets.add(localServer)
+                }
                 while (currentCoroutineContext().isActive && activeSocket == null) {
                     val acceptedStart = SystemClock.elapsedRealtime()
                     val socket = localServer.accept() ?: break
+                    if (!acceptClaimed.compareAndSet(false, true)) {
+                        runCatching { socket.close() }
+                        break
+                    }
                     val elapsed = (SystemClock.elapsedRealtime() - acceptedStart).coerceAtLeast(1L)
                     activeSocket = socket
                     val remote = socket.remoteDevice
                     val name = safeRemoteName(remote)
                     val address = remote.address ?: "Unknown"
-                    closeServerSocketOnly()
+                    closeServerSocketsOnly()
                     onConnected(socket, name, address, elapsed, "RFCOMM Server")
                     break
                 }
@@ -76,8 +102,8 @@ class BluetoothConnection(
                 onError("Bluetooth accept permission denied: ${se.message}")
             } finally {
                 runCatching { localServer?.close() }
-                if (serverSocket === localServer) {
-                    serverSocket = null
+                synchronized(serverSockets) {
+                    serverSockets.remove(localServer)
                 }
             }
         }
@@ -91,7 +117,7 @@ class BluetoothConnection(
             return
         }
         if (!adapter.isEnabled) {
-            onError("Enable Bluetooth before connecting.")
+            onError("Bluetooth is turned off. Enable Bluetooth before connecting.")
             return
         }
         if (!hasConnectPermission()) {
@@ -106,39 +132,62 @@ class BluetoothConnection(
 
         connectJob = scope.launch(Dispatchers.IO) {
             val startedAt = SystemClock.elapsedRealtime()
-            var candidateSocket: BluetoothSocket? = null
             try {
                 if (hasScanPermission() && adapter.isDiscovering) {
                     adapter.cancelDiscovery()
                 }
                 val device: BluetoothDevice = adapter.getRemoteDevice(address)
-                candidateSocket = device.createRfcommSocketToServiceRecord(SERVICE_UUID)
-                candidateSocket.connect()
+                val preferSecureFirst = device.bondState == BluetoothDevice.BOND_BONDED
+                val candidateSocket = connectWithFallback(device, preferSecureFirst)
 
                 val elapsed = (SystemClock.elapsedRealtime() - startedAt).coerceAtLeast(1L)
                 activeSocket = candidateSocket
                 val name = safeRemoteName(device).ifBlank { displayName }
                 onConnected(candidateSocket, name, address, elapsed, "RFCOMM Client")
             } catch (ioe: IOException) {
-                runCatching { candidateSocket?.close() }
-                onError("Bluetooth connection failed: ${ioe.message ?: "Peer unreachable"}")
+                onError(
+                    "Bluetooth connection failed (${ioe.message ?: "Peer unreachable"}). " +
+                        "Ensure VaaniLink AI is open on $displayName and Bluetooth is enabled."
+                )
                 withContext(Dispatchers.Main) {
                     startAcceptServer()
                 }
             } catch (se: SecurityException) {
-                runCatching { candidateSocket?.close() }
                 onError("Bluetooth permission denied while connecting: ${se.message}")
             } catch (iae: IllegalArgumentException) {
-                runCatching { candidateSocket?.close() }
                 onError("Invalid Bluetooth device address: ${iae.message}")
             }
         }
     }
 
+    @SuppressLint("MissingPermission")
+    private fun connectWithFallback(device: BluetoothDevice, preferSecureFirst: Boolean): BluetoothSocket {
+        val strategies = if (preferSecureFirst) listOf(true, false) else listOf(false, true)
+        var lastError: IOException? = null
+        for (useSecure in strategies) {
+            var socket: BluetoothSocket? = null
+            try {
+                socket = if (useSecure) {
+                    device.createRfcommSocketToServiceRecord(SERVICE_UUID)
+                } else {
+                    device.createInsecureRfcommSocketToServiceRecord(INSECURE_SERVICE_UUID)
+                }
+                socket.connect()
+                return socket
+            } catch (ioe: IOException) {
+                lastError = ioe
+                runCatching { socket?.close() }
+            }
+        }
+        throw lastError ?: IOException("Unable to open RFCOMM socket")
+    }
+
     fun stopAcceptServer() {
-        acceptJob?.cancel()
-        acceptJob = null
-        closeServerSocketOnly()
+        acceptSecureJob?.cancel()
+        acceptInsecureJob?.cancel()
+        acceptSecureJob = null
+        acceptInsecureJob = null
+        closeServerSocketsOnly()
     }
 
     fun closeActiveSocket() {
@@ -154,10 +203,13 @@ class BluetoothConnection(
         stopAcceptServer()
     }
 
-    private fun closeServerSocketOnly() {
-        val srv = serverSocket
-        serverSocket = null
-        runCatching { srv?.close() }
+    private fun closeServerSocketsOnly() {
+        val snapshot = synchronized(serverSockets) {
+            val copy = serverSockets.toList()
+            serverSockets.clear()
+            copy
+        }
+        snapshot.forEach { srv -> runCatching { srv.close() } }
     }
 
     @SuppressLint("MissingPermission")

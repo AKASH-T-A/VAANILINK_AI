@@ -328,4 +328,15 @@ class RoomMigrationAndLifecycleQaTest {
         wifiManager.release()
         db.close()
     }
+
+    @Test
+    fun screenRoutesContainNoNullEntriesWhenInitializedFromSplash() {
+        val splashRoute = com.vaanilink.ai.ui.navigation.Screen.Splash.route
+        assertEquals("splash", splashRoute)
+        val primaryRoutes = com.vaanilink.ai.ui.navigation.Screen.primaryTabs.map { it.route }
+        val allRoutes = com.vaanilink.ai.ui.navigation.Screen.allScreens.map { it.route }
+        assertEquals(5, primaryRoutes.size)
+        assertEquals(9, allRoutes.size)
+        assertTrue(allRoutes.containsAll(primaryRoutes))
+    }
 }

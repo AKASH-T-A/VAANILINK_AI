@@ -143,7 +143,18 @@ fun VaaniLinkNavHost(
             }
             composable(Screen.Messaging.route) {
                 val vm: MessagingViewModel = viewModel(factory = viewModelFactory)
-                MessagingScreen(viewModel = vm)
+                MessagingScreen(
+                    viewModel = vm,
+                    onOpenDiscovery = {
+                        navController.navigate(Screen.Discovery.route) {
+                            popUpTo(navController.graph.findStartDestination().id) {
+                                saveState = true
+                            }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    }
+                )
             }
             composable(Screen.AdaptiveLink.route) {
                 val vm: AdaptiveLinkViewModel = viewModel(factory = viewModelFactory)

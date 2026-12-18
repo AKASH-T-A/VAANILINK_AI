@@ -456,6 +456,22 @@ class TransportRepository(
         wifiDirectManager?.stopDiscovery()
     }
 
+    fun pairAndConnectDevice(device: DiscoveredDevice) {
+        _lastError.value = null
+        when (device.transport) {
+            TransportType.BLUETOOTH_CLASSIC -> {
+                if (bluetoothManager == null) {
+                    _lastError.value = "Bluetooth Classic service is not initialized."
+                } else {
+                    _selectedTransport.value = TransportType.BLUETOOTH_CLASSIC
+                    bluetoothManager.pairAndConnect(device)
+                }
+            }
+            TransportType.WIFI_DIRECT -> connectToDevice(device)
+            TransportType.NONE -> Unit
+        }
+    }
+
     fun connectToDevice(device: DiscoveredDevice) {
         _lastError.value = null
         when (device.transport) {

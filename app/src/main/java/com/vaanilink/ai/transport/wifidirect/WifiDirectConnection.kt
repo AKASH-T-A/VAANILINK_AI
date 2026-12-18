@@ -40,13 +40,18 @@ class WifiDirectConnection(
     companion object {
         const val SERVER_PORT = 8988
         private const val SOCKET_CONNECT_TIMEOUT_MS = 4_000
-        private const val MAX_CLIENT_RETRIES = 6
+        private const val SERVER_ACCEPT_TIMEOUT_MS = 35_000
+        private const val MAX_CLIENT_RETRIES = 16
+        private const val CLIENT_RETRY_DELAY_MS = 600L
+        private const val GROUP_NEGOTIATION_TIMEOUT_MS = 25_000L
     }
 
     private var serverSocket: ServerSocket? = null
-    private var activeSocket: Socket? = null
+    private var acceptSocket: Socket? = null
     private var socketJob: Job? = null
+    private var negotiationTimeoutJob: Job? = null
     private var connectStartElapsedMs: Long? = null
+    private var targetPeerAddress: String? = null
 
     @SuppressLint("MissingPermission")
     fun connectToPeer(deviceAddress: String, deviceName: String) {
@@ -60,12 +65,20 @@ class WifiDirectConnection(
             onError("Permission required before connecting to Wi-Fi Direct peers.")
             return
         }
+        if ((acceptSocket?.isConnected == true && acceptSocket?.isClosed == false) ||
+            (connectStartElapsedMs != null && targetPeerAddress != null && targetPeerAddress != deviceAddress)
+        ) {
+            onError("Already pairing/connected to a single Wi-Fi Direct peer. Disconnect or cancel first.")
+            return
+        }
 
         val config = WifiP2pConfig().apply {
             this.deviceAddress = deviceAddress
             wps.setup = WpsInfo.PBC
         }
 
+        negotiationTimeoutJob?.cancel()
+        targetPeerAddress = deviceAddress
         connectStartElapsedMs = SystemClock.elapsedRealtime()
         onConnecting(deviceName)
 
@@ -75,13 +88,14 @@ class WifiDirectConnection(
                 config,
                 object : WifiP2pManager.ActionListener {
                     override fun onSuccess() {
-                        // Group formation & WifiP2pInfo arrive via WIFI_P2P_CONNECTION_CHANGED_ACTION
+                        startNegotiationTimeout(manager, channel, deviceName)
                     }
 
                     override fun onFailure(reasonCode: Int) {
                         connectStartElapsedMs = null
                         onError(
-                            "Wi-Fi Direct connection failed (${WifiDirectDiscovery.reasonLabel(reasonCode)})."
+                            "Wi-Fi Direct connection failed (${WifiDirectDiscovery.reasonLabel(reasonCode)}). " +
+                                "Ensure Location and Wi-Fi are enabled on both devices."
                         )
                     }
                 }
@@ -92,10 +106,35 @@ class WifiDirectConnection(
         }
     }
 
+    private fun startNegotiationTimeout(
+        manager: WifiP2pManager,
+        channel: WifiP2pManager.Channel,
+        deviceName: String
+    ) {
+        negotiationTimeoutJob?.cancel()
+        negotiationTimeoutJob = scope.launch {
+            delay(GROUP_NEGOTIATION_TIMEOUT_MS)
+            if (acceptSocket?.isConnected != true && socketJob?.isActive != true) {
+                connectStartElapsedMs = null
+                runCatching { manager.cancelConnect(channel, null) }
+                onError(
+                    "Wi-Fi Direct timed out connecting to $deviceName. " +
+                        "Ensure $deviceName has Wi-Fi, Location, and VaaniLink AI open and accepts the P2P prompt."
+                )
+            }
+        }
+    }
+
     fun handleConnectionInfo(info: WifiP2pInfo) {
-        if (!info.groupFormed) return
+        if (!info.groupFormed) {
+            negotiationTimeoutJob?.cancel()
+            negotiationTimeoutJob = null
+            return
+        }
         val hostAddress = info.groupOwnerAddress ?: return
-        if (activeSocket?.isConnected == true && activeSocket?.isClosed == false) return
+        negotiationTimeoutJob?.cancel()
+        negotiationTimeoutJob = null
+        if (acceptSocket?.isConnected == true && acceptSocket?.isClosed == false) return
         if (socketJob?.isActive == true) return
 
         val startedAt = connectStartElapsedMs ?: SystemClock.elapsedRealtime()
@@ -113,11 +152,14 @@ class WifiDirectConnection(
                 // Set SO_REUSEADDR before binding so rapid group re-formation avoids EADDRINUSE.
                 localServer = ServerSocket().apply {
                     reuseAddress = true
+                    soTimeout = SERVER_ACCEPT_TIMEOUT_MS
                     bind(InetSocketAddress(SERVER_PORT))
                 }
                 serverSocket = localServer
-                val clientSocket = localServer.accept()
-                activeSocket = clientSocket
+                val clientSocket = localServer.accept().apply {
+                    tcpNoDelay = true
+                }
+                acceptSocket = clientSocket
                 val elapsed = (SystemClock.elapsedRealtime() - startedAtMs).coerceAtLeast(1L)
                 connectStartElapsedMs = null
                 runCatching { localServer.close() }
@@ -144,7 +186,8 @@ class WifiDirectConnection(
                 val socket = Socket()
                 try {
                     socket.connect(InetSocketAddress(host, SERVER_PORT), SOCKET_CONNECT_TIMEOUT_MS)
-                    activeSocket = socket
+                    socket.tcpNoDelay = true
+                    acceptSocket = socket
                     val elapsed = (SystemClock.elapsedRealtime() - startedAtMs).coerceAtLeast(1L)
                     connectStartElapsedMs = null
                     onSocketEstablished(socket, "Group Client", host, elapsed)
@@ -153,13 +196,14 @@ class WifiDirectConnection(
                     lastException = ioe
                     runCatching { socket.close() }
                     if (attempt < MAX_CLIENT_RETRIES - 1) {
-                        delay(500L)
+                        delay(CLIENT_RETRY_DELAY_MS)
                     }
                 }
             }
             connectStartElapsedMs = null
             onError(
-                "Wi-Fi Direct client socket failed to reach Group Owner ($host): ${lastException?.message}"
+                "Wi-Fi Direct Group formed with $host, but peer socket refused connection " +
+                    "(${lastException?.message}). Ensure VaaniLink AI is open on the Group Owner phone."
             )
         }
     }
@@ -176,11 +220,14 @@ class WifiDirectConnection(
 
     fun closeSocketsOnly() {
         connectStartElapsedMs = null
+        targetPeerAddress = null
+        negotiationTimeoutJob?.cancel()
+        negotiationTimeoutJob = null
         socketJob?.cancel()
         socketJob = null
-        runCatching { activeSocket?.close() }
+        runCatching { acceptSocket?.close() }
         runCatching { serverSocket?.close() }
-        activeSocket = null
+        acceptSocket = null
         serverSocket = null
     }
 }

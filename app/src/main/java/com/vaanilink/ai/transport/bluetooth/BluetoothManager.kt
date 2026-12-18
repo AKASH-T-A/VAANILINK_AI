@@ -55,7 +55,7 @@ class BluetoothManager(
     private val _events = MutableSharedFlow<TransportEvent>(extraBufferCapacity = 64)
     override val events: Flow<TransportEvent> = _events.asSharedFlow()
 
-    private val discovery = BluetoothDiscovery(
+    private val discovery: BluetoothDiscovery = BluetoothDiscovery(
         context = context,
         adapterProvider = ::adapter,
         onStateRefreshRequested = ::refreshState,
@@ -64,6 +64,17 @@ class BluetoothManager(
                 _events.emit(TransportEvent.ErrorOccurred(TransportType.BLUETOOTH_CLASSIC, msg))
             }
             _state.update { it.copy(statusMessage = msg) }
+        },
+        onPairingStatus = { status ->
+            _state.update {
+                it.copy(
+                    connectionState = TransportConnectionState.CONNECTING,
+                    statusMessage = status
+                )
+            }
+        },
+        onBondCompleted = { address, name ->
+            connection.connectToDevice(address, name)
         }
     )
 
@@ -76,7 +87,7 @@ class BluetoothManager(
         }
     )
 
-    private val connection = BluetoothConnection(
+    private val connection: BluetoothConnection = BluetoothConnection(
         scope = scope,
         adapterProvider = ::adapter,
         hasConnectPermission = discovery::hasConnectPermission,
@@ -269,9 +280,49 @@ class BluetoothManager(
         discovery.stopDiscovery()
     }
 
+    override fun pairAndConnect(device: DiscoveredDevice) {
+        if (!canInitiateSingleDeviceAction(device)) return
+        discovery.stopDiscovery()
+        if (device.isPairedOrSaved) {
+            connection.connectToDevice(device.address, device.name)
+        } else {
+            discovery.pairDevice(device.address, device.name)
+        }
+    }
+
     override fun connect(device: DiscoveredDevice) {
+        if (!canInitiateSingleDeviceAction(device)) return
         discovery.stopDiscovery()
         connection.connectToDevice(device.address, device.name)
+    }
+
+    private fun canInitiateSingleDeviceAction(device: DiscoveredDevice): Boolean {
+        val current = _state.value
+        if (discovery.isPairingInProgress() || current.connectionState == TransportConnectionState.CONNECTING) {
+            scope.launch {
+                _events.emit(
+                    TransportEvent.ErrorOccurred(
+                        TransportType.BLUETOOTH_CLASSIC,
+                        "Already pairing/connecting to a single Bluetooth device. Cancel or wait first."
+                    )
+                )
+            }
+            return false
+        }
+        if (current.connectionState == TransportConnectionState.CONNECTED &&
+            current.connectedDeviceAddress != device.address
+        ) {
+            scope.launch {
+                _events.emit(
+                    TransportEvent.ErrorOccurred(
+                        TransportType.BLUETOOTH_CLASSIC,
+                        "Already connected to ${current.connectedDeviceName ?: "a peer"}. Disconnect first to connect another device."
+                    )
+                )
+            }
+            return false
+        }
+        return true
     }
 
     override fun disconnect() {
@@ -320,6 +371,7 @@ class BluetoothManager(
     private fun handleDisconnect(reason: String) {
         scope.launch {
             val prevAddress = _state.value.connectedDeviceAddress
+            discovery.clearPendingPairing()
             messageService.detach()
             connection.closeActiveSocket()
             discovery.markConnectedDevice(prevAddress, connected = false)

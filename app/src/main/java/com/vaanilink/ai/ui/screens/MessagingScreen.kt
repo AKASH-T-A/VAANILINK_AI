@@ -28,6 +28,7 @@ import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Wifi
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -68,7 +69,8 @@ import java.util.Locale
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MessagingScreen(
-    viewModel: MessagingViewModel
+    viewModel: MessagingViewModel,
+    onOpenDiscovery: () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var messageInput by remember { mutableStateOf("") }
@@ -184,19 +186,29 @@ fun MessagingScreen(
 
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             if (state.messages.isEmpty()) {
-                UnavailableStateBanner(
-                    title = if (state.activeTransport == TransportType.NONE) {
-                        "Messaging Unavailable Until Connected"
-                    } else {
-                        "Ready for Adaptive Peer Messaging"
-                    },
-                    description = if (state.activeTransport == TransportType.NONE) {
-                        state.activeSelection.explanation
-                    } else {
-                        "Send a message using ${state.communicationMode.label} (${state.activeTransport.displayName})."
-                    },
-                    icon = Icons.Rounded.ChatBubbleOutline
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    UnavailableStateBanner(
+                        title = if (state.activeTransport == TransportType.NONE) {
+                            "Messaging Unavailable Until Connected"
+                        } else {
+                            "Ready for Adaptive Peer Messaging"
+                        },
+                        description = if (state.activeTransport == TransportType.NONE) {
+                            state.activeSelection.explanation
+                        } else {
+                            "Send a message using ${state.communicationMode.label} (${state.activeTransport.displayName})."
+                        },
+                        icon = Icons.Rounded.ChatBubbleOutline
+                    )
+                    if (state.activeTransport == TransportType.NONE) {
+                        FilledTonalButton(
+                            onClick = onOpenDiscovery,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Open Device Discovery to Connect Peer")
+                        }
+                    }
+                }
             } else {
                 LazyColumn(
                     state = listState,
