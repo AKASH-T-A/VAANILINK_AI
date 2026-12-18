@@ -1,0 +1,218 @@
+[
+  {
+    "features": {
+      "bluetooth_available": 1.0,
+      "wifi_direct_available": 1.0,
+      "bluetooth_discovery_time": 1445.0,
+      "wifi_discovery_time": 1911.0,
+      "bluetooth_connection_time": 376.0,
+      "wifi_connection_time": 2854.0,
+      "bluetooth_latency": null,
+      "wifi_latency": 13.0,
+      "bluetooth_throughput": 95.81204986572266,
+      "wifi_throughput": 1116.630615234375,
+      "bluetooth_rssi": -65.0,
+      "wifi_rssi": null,
+      "message_size": 128.0
+    },
+    "decision_tree_label": "BLUETOOTH_CLASSIC",
+    "decision_tree_probs": [
+      1.0,
+      0.0
+    ],
+    "random_forest_label": "BLUETOOTH_CLASSIC",
+    "random_forest_probs": [
+      0.6678333282470703,
+      0.3321666419506073
+    ]
+  },
+  {
+    "features": {
+      "bluetooth_available": 1.0,
+      "wifi_direct_available": 1.0,
+      "bluetooth_discovery_time": 1261.0,
+      "wifi_discovery_time": 2308.0,
+      "bluetooth_connection_time": 574.0,
+      "wifi_connection_time": 1842.0,
+      "bluetooth_latency": 29.0,
+      "wifi_latency": 24.0,
+      "bluetooth_throughput": 194.58497619628906,
+      "wifi_throughput": 1723.3468017578125,
+      "bluetooth_rssi": -67.0,
+      "wifi_rssi": null,
+      "message_size": 4096.0
+    },
+    "decision_tree_label": "WIFI_DIRECT",
+    "decision_tree_probs": [
+      0.0,
+      1.0
+    ],
+    "random_forest_label": "WIFI_DIRECT",
+    "random_forest_probs": [
+      0.49533337354660034,
+      0.5046666264533997
+    ]
+  },
+  {
+    "features": {
+      "bluetooth_available": 1.0,
+      "wifi_direct_available": 1.0,
+      "bluetooth_discovery_time": 1092.0,
+      "wifi_discovery_time": 2189.0,
+      "bluetooth_connection_time": 746.0,
+      "wifi_connection_time": 1742.0,
+      "bluetooth_latency": 22.0,
+      "wifi_latency": 23.0,
+      "bluetooth_throughput": 158.19163513183594,
+      "wifi_throughput": 2469.3330078125,
+      "bluetooth_rssi": -53.0,
+      "wifi_rssi": null,
+      "message_size": 128.0
+    },
+    "decision_tree_label": "BLUETOOTH_CLASSIC",
+    "decision_tree_probs": [
+      1.0,
+      0.0
+    ],
+    "random_forest_label": "BLUETOOTH_CLASSIC",
+    "random_forest_probs": [
+      0.85230952501297,
+      0.14769048988819122
+    ]
+  },
+  {
+    "features": {
+      "bluetooth_available": 1.0,
+      "wifi_direct_available": 1.0,
+      "bluetooth_discovery_time": 1568.0,
+      "wifi_discovery_time": 2158.0,
+      "bluetooth_connection_time": 456.0,
+      "wifi_connection_time": 2229.0,
+      "bluetooth_latency": 29.0,
+      "wifi_latency": 14.0,
+      "bluetooth_throughput": 93.2265625,
+      "wifi_throughput": 1696.0201416015625,
+      "bluetooth_rssi": -75.0,
+      "wifi_rssi": null,
+      "message_size": 1024.0
+    },
+    "decision_tree_label": "WIFI_DIRECT",
+    "decision_tree_probs": [
+      0.0,
+      1.0
+    ],
+    "random_forest_label": "WIFI_DIRECT",
+    "random_forest_probs": [
+      0.34547626972198486,
+      0.6545237302780151
+    ]
+  },
+  {
+    "features": {
+      "bluetooth_available": 1.0,
+      "wifi_direct_available": 1.0,
+      "bluetooth_discovery_time": 1232.0,
+      "wifi_discovery_time": 1421.0,
+      "bluetooth_connection_time": 530.0,
+      "wifi_connection_time": 1423.0,
+      "bluetooth_latency": 16.0,
+      "wifi_latency": 18.0,
+      "bluetooth_throughput": 171.95407104492188,
+      "wifi_throughput": 2453.48095703125,
+      "bluetooth_rssi": -70.0,
+      "wifi_rssi": null,
+      "message_size": 256.0
+    },
+    "decision_tree_label": "BLUETOOTH_CLASSIC",
+    "decision_tree_probs": [
+      1.0,
+      0.0
+    ],
+    "random_forest_label": "BLUETOOTH_CLASSIC",
+    "random_forest_probs": [
+      0.6853333711624146,
+      0.31466662883758545
+    ]
+  },
+  {
+    "features": {
+      "bluetooth_available": 1.0,
+      "wifi_direct_available": 1.0,
+      "bluetooth_discovery_time": 1312.0,
+      "wifi_discovery_time": 2300.0,
+      "bluetooth_connection_time": 658.0,
+      "wifi_connection_time": 2783.0,
+      "bluetooth_latency": null,
+      "wifi_latency": 18.0,
+      "bluetooth_throughput": 191.25784301757812,
+      "wifi_throughput": 2115.353515625,
+      "bluetooth_rssi": -69.0,
+      "wifi_rssi": null,
+      "message_size": 2048.0
+    },
+    "decision_tree_label": "WIFI_DIRECT",
+    "decision_tree_probs": [
+      0.0,
+      1.0
+    ],
+    "random_forest_label": "WIFI_DIRECT",
+    "random_forest_probs": [
+      0.4375,
+      0.5625
+    ]
+  },
+  {
+    "features": {
+      "bluetooth_available": 1.0,
+      "wifi_direct_available": 1.0,
+      "bluetooth_discovery_time": 1122.0,
+      "wifi_discovery_time": 1692.0,
+      "bluetooth_connection_time": 748.0,
+      "wifi_connection_time": 2124.0,
+      "bluetooth_latency": 31.0,
+      "wifi_latency": 27.0,
+      "bluetooth_throughput": 143.785888671875,
+      "wifi_throughput": 928.67626953125,
+      "bluetooth_rssi": -67.0,
+      "wifi_rssi": null,
+      "message_size": 256.0
+    },
+    "decision_tree_label": "BLUETOOTH_CLASSIC",
+    "decision_tree_probs": [
+      1.0,
+      0.0
+    ],
+    "random_forest_label": "BLUETOOTH_CLASSIC",
+    "random_forest_probs": [
+      0.8734285831451416,
+      0.1265714168548584
+    ]
+  },
+  {
+    "features": {
+      "bluetooth_available": 1.0,
+      "wifi_direct_available": 1.0,
+      "bluetooth_discovery_time": 1366.0,
+      "wifi_discovery_time": 2301.0,
+      "bluetooth_connection_time": 468.0,
+      "wifi_connection_time": 2430.0,
+      "bluetooth_latency": 29.0,
+      "wifi_latency": 26.0,
+      "bluetooth_throughput": 113.7839126586914,
+      "wifi_throughput": 826.0540771484375,
+      "bluetooth_rssi": -70.0,
+      "wifi_rssi": null,
+      "message_size": 2048.0
+    },
+    "decision_tree_label": "WIFI_DIRECT",
+    "decision_tree_probs": [
+      0.0,
+      1.0
+    ],
+    "random_forest_label": "WIFI_DIRECT",
+    "random_forest_probs": [
+      0.44833338260650635,
+      0.5516666173934937
+    ]
+  }
+]

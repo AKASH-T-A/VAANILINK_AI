@@ -1,0 +1,124 @@
+{
+  "generated_at_utc": "2026-12-18T17:16:51.023375+00:00",
+  "feature_columns": [
+    "bluetooth_available",
+    "wifi_direct_available",
+    "bluetooth_discovery_time",
+    "wifi_discovery_time",
+    "bluetooth_connection_time",
+    "wifi_connection_time",
+    "bluetooth_latency",
+    "wifi_latency",
+    "bluetooth_throughput",
+    "wifi_throughput",
+    "bluetooth_rssi",
+    "wifi_rssi",
+    "message_size"
+  ],
+  "imputer_medians": {
+    "bluetooth_available": 1.0,
+    "wifi_direct_available": 1.0,
+    "bluetooth_discovery_time": 1264.5,
+    "wifi_discovery_time": 1685.0,
+    "bluetooth_connection_time": 623.0,
+    "wifi_connection_time": 2049.5,
+    "bluetooth_latency": 26.0,
+    "wifi_latency": 19.0,
+    "bluetooth_throughput": 134.09017944335938,
+    "wifi_throughput": 1730.365234375,
+    "bluetooth_rssi": -64.5,
+    "wifi_rssi": -127.0,
+    "message_size": 768.0
+  },
+  "class_mapping": {
+    "0": "BLUETOOTH_CLASSIC",
+    "1": "WIFI_DIRECT"
+  },
+  "dataset_report": {
+    "source_files": [
+      "C:\\Users\\Dell\\AppData\\Local\\Temp\\tmp3q5tkj_p\\parity.csv"
+    ],
+    "raw_row_count": 48,
+    "valid_row_count": 48,
+    "duplicate_rows_removed": 0,
+    "invalid_target_rows_removed": 0,
+    "leakage_columns_dropped": [],
+    "class_distribution": {
+      "BLUETOOTH_CLASSIC": 24,
+      "WIFI_DIRECT": 24
+    },
+    "split_strategy": "group_shuffle_split (experiment_id)"
+  },
+  "models": {
+    "Decision Tree": {
+      "onnx_file": "decision_tree.onnx",
+      "accuracy": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "macro_f1": 1.0,
+      "roc_auc": 1.0,
+      "confusion_matrix": [
+        [
+          8,
+          0
+        ],
+        [
+          0,
+          8
+        ]
+      ],
+      "feature_importances": {
+        "bluetooth_available": 0.0,
+        "wifi_direct_available": 0.0,
+        "bluetooth_discovery_time": 0.0,
+        "wifi_discovery_time": 0.0,
+        "bluetooth_connection_time": 0.0,
+        "wifi_connection_time": 0.0,
+        "bluetooth_latency": 0.0,
+        "wifi_latency": 0.0,
+        "bluetooth_throughput": 0.0,
+        "wifi_throughput": 0.0,
+        "bluetooth_rssi": 0.0,
+        "wifi_rssi": 0.0,
+        "message_size": 1.0
+      },
+      "onnx_label_match_rate": 1.0,
+      "onnx_max_prob_diff": 0.0
+    },
+    "Random Forest": {
+      "onnx_file": "random_forest.onnx",
+      "accuracy": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "macro_f1": 1.0,
+      "roc_auc": 1.0,
+      "confusion_matrix": [
+        [
+          8,
+          0
+        ],
+        [
+          0,
+          8
+        ]
+      ],
+      "feature_importances": {
+        "bluetooth_available": 0.0,
+        "wifi_direct_available": 0.0,
+        "bluetooth_discovery_time": 0.09073762073500075,
+        "wifi_discovery_time": 0.08403741514701732,
+        "bluetooth_connection_time": 0.03420552693698833,
+        "wifi_connection_time": 0.08023984402368513,
+        "bluetooth_latency": 0.04353251393989403,
+        "wifi_latency": 0.08706626026639253,
+        "bluetooth_throughput": 0.08745114579254658,
+        "wifi_throughput": 0.04308160039769036,
+        "bluetooth_rssi": 0.03977675492001938,
+        "wifi_rssi": 0.0,
+        "message_size": 0.4098713178407657
+      },
+      "onnx_label_match_rate": 1.0,
+      "onnx_max_prob_diff": 4.1484832769000946e-07
+    }
+  }
+}

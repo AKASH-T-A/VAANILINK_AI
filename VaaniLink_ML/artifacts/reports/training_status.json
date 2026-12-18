@@ -1,0 +1,11 @@
+{
+  "status": "INSUFFICIENT_DATASET",
+  "source_files": [],
+  "raw_row_count": 0,
+  "valid_row_count": 0,
+  "class_distribution": {},
+  "reasons": [
+    "No exported CSV dataset files were found in VaaniLink_ML/data/raw/."
+  ],
+  "next_action": "Export real experiment trials from VaaniLink AI (vaanilink_ml_dataset_*.csv) covering both BLUETOOTH_CLASSIC and WIFI_DIRECT into VaaniLink_ML/data/raw/ and re-run python run_pipeline.py."
+}
