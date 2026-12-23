@@ -40,6 +40,7 @@ class OnnxTreeModelRunner(
     val isLoaded: Boolean
         get() = session != null
 
+    @Synchronized
     fun loadFromAssets(context: Context, version: String, assetPath: String = defaultAssetPath): Boolean {
         return try {
             val bytes = context.assets.open(assetPath).use { it.readBytes() }
@@ -51,11 +52,16 @@ class OnnxTreeModelRunner(
         }
     }
 
+    @Synchronized
     fun loadFromBytes(modelBytes: ByteArray, version: String): Boolean {
         close()
         return try {
             val env = OrtEnvironment.getEnvironment()
-            val createdSession = env.createSession(modelBytes, OrtSession.SessionOptions())
+            val createdSession = OrtSession.SessionOptions().use { options ->
+                options.setIntraOpNumThreads(1)
+                options.setInterOpNumThreads(1)
+                env.createSession(modelBytes, options)
+            }
             ortEnv = env
             session = createdSession
             modelVersion = version
@@ -68,6 +74,7 @@ class OnnxTreeModelRunner(
         }
     }
 
+    @Synchronized
     fun predict(
         features: FloatArray,
         classMapping: Map<Int, TransportType>
@@ -140,6 +147,7 @@ class OnnxTreeModelRunner(
         }
     }
 
+    @Synchronized
     fun close() {
         runCatching { session?.close() }
         session = null

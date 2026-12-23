@@ -86,7 +86,7 @@ class MessagingViewModel(
     )
 
     fun setCommunicationMode(mode: CommunicationMode) = repository.setCommunicationMode(mode)
-    fun sendMessage(text: String) = repository.sendMessage(text)
+    fun sendMessage(text: String): Boolean = repository.sendMessage(text)
     fun retryMessage(messageId: String) = repository.retryMessage(messageId)
     fun selectTransport(transport: TransportType) = repository.selectActiveTransport(transport)
     fun dismissError() = repository.clearError()

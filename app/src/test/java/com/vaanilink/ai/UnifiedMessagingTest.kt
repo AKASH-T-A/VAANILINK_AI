@@ -57,6 +57,7 @@ class UnifiedMessagingTest {
 
         val outboundPackets = mutableListOf<MessagePacket>()
         var telemetryCalls = 0
+        var duringSend: (suspend (MessagePacket) -> Unit)? = null
 
         override fun refreshState() = Unit
         override fun startDiscovery() = Unit
@@ -67,6 +68,7 @@ class UnifiedMessagingTest {
         override suspend fun sendEncodedFrame(encodedFrame: String): Boolean {
             val packet = MessageProtocol.decode(encodedFrame, transportType) ?: return false
             outboundPackets += packet
+            duringSend?.invoke(packet)
             return true
         }
 
@@ -77,6 +79,65 @@ class UnifiedMessagingTest {
         }
 
         override fun release() = Unit
+    }
+
+    @Test
+    fun acknowledgementDuringWriteCannotBeOverwrittenOrRetried() = runTest {
+        val scope = CoroutineScope(SupervisorJob() + StandardTestDispatcher(testScheduler))
+        val bt = MockTransportDriver(TransportType.BLUETOOTH_CLASSIC)
+        val repo = MessageRepository()
+        val acknowledgements = AcknowledgementManager(scope, 100L, 2) { testScheduler.currentTime }
+        val manager = MessageManager(scope, repo, MessageDispatcher(bluetoothManager = bt), acknowledgements)
+        bt.duringSend = { packet ->
+            manager.handleIncomingPacket(packet.copy(
+                senderId = packet.receiverId, receiverId = packet.senderId,
+                messageType = MessageType.ACK, content = "ACK"
+            ))
+        }
+        val id = manager.sendMessage("Fast receiver", TransportType.BLUETOOTH_CLASSIC)!!
+        advanceUntilIdle()
+        assertEquals(DeliveryStatus.DELIVERED, repo.getMessage(id)?.deliveryStatus)
+        assertEquals(1, bt.outboundPackets.size)
+        assertEquals(0, acknowledgements.pendingCount())
+        assertEquals(null, manager.telemetryEvents.replayCache.single().sendDurationMs)
+        scope.cancel()
+    }
+
+    @Test
+    fun acknowledgementOnWrongTransportDoesNotConfirmDelivery() = runTest {
+        val scope = CoroutineScope(SupervisorJob() + StandardTestDispatcher(testScheduler))
+        val bt = MockTransportDriver(TransportType.BLUETOOTH_CLASSIC)
+        val repo = MessageRepository()
+        val manager = MessageManager(scope, repo, MessageDispatcher(bluetoothManager = bt), AcknowledgementManager(scope, 100L, 0))
+        val id = manager.sendMessage("Confirm on correct link", TransportType.BLUETOOTH_CLASSIC)!!
+        advanceTimeBy(1L)
+        val packet = bt.outboundPackets.single()
+        manager.handleIncomingPacket(packet.copy(
+            receiverId = packet.senderId, senderId = packet.receiverId,
+            transport = TransportType.WIFI_DIRECT, messageType = MessageType.ACK, content = "ACK"
+        ))
+        assertEquals(DeliveryStatus.SENT, repo.getMessage(id)?.deliveryStatus)
+        advanceUntilIdle()
+        assertEquals(DeliveryStatus.FAILED, repo.getMessage(id)?.deliveryStatus)
+        scope.cancel()
+    }
+
+    @Test
+    fun alternateRecoveryNeverSendsToAnotherRecipient() = runTest {
+        val scope = CoroutineScope(SupervisorJob() + StandardTestDispatcher(testScheduler))
+        val bt = MockTransportDriver(TransportType.BLUETOOTH_CLASSIC)
+        val wifi = MockTransportDriver(TransportType.WIFI_DIRECT)
+        wifi.mutableState.value = wifi.mutableState.value.copy(connectedDeviceAddress = "different-phone")
+        val repo = MessageRepository()
+        val manager = MessageManager(scope, repo, MessageDispatcher(bt, wifi), AcknowledgementManager(scope, 100L, 0))
+        val id = manager.sendMessage("Private recipient", TransportType.BLUETOOTH_CLASSIC, allowAlternateRecovery = true)!!
+        advanceUntilIdle()
+        assertTrue(wifi.outboundPackets.isEmpty())
+        assertEquals(DeliveryStatus.FAILED, repo.getMessage(id)?.deliveryStatus)
+        manager.retryFailedMessage(id, TransportType.WIFI_DIRECT)
+        advanceUntilIdle()
+        assertTrue(wifi.outboundPackets.isEmpty())
+        scope.cancel()
     }
 
     @Test

@@ -7,6 +7,7 @@ import com.vaanilink.ai.domain.model.MessageType
 import com.vaanilink.ai.domain.model.TransportType
 import com.vaanilink.ai.transport.PeerTransportManager
 import com.vaanilink.ai.transport.TransportEvent
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -58,7 +59,7 @@ class MessageManager(
     private val _errors = MutableSharedFlow<String>(extraBufferCapacity = 32)
     val errors: SharedFlow<String> = _errors.asSharedFlow()
 
-    private val _telemetryEvents = MutableSharedFlow<TransmissionTelemetryEvent>(extraBufferCapacity = 64)
+    private val _telemetryEvents = MutableSharedFlow<TransmissionTelemetryEvent>(replay = 64, extraBufferCapacity = 64)
     val telemetryEvents: SharedFlow<TransmissionTelemetryEvent> = _telemetryEvents.asSharedFlow()
 
     private val _recoveryEvents = MutableSharedFlow<RecoveryRecord>(extraBufferCapacity = 32)
@@ -69,16 +70,18 @@ class MessageManager(
     }
 
     private fun observeTransport(manager: PeerTransportManager) {
-        scope.launch {
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
             manager.events.collect { event ->
                 when (event) {
                     is TransportEvent.PacketReceived -> handleIncomingPacket(event.packet)
                     is TransportEvent.ErrorOccurred -> {
-                        _errors.emit("${event.transport.displayName}: ${event.message}")
+                        _errors.emit(when {
+                            event.message.contains("permission", ignoreCase = true) -> "Allow nearby device access in Settings, then try again."
+                            else -> "Unable to connect using ${event.transport.displayName}. Keep both phones nearby with VaaniLink AI open, then try again."
+                        })
                     }
                     is TransportEvent.MessageReceived -> {
-                        val unique = messageRepository.recordIncomingIfUnique(event.message)
-                        if (unique) {
+                        if (storeIncoming(event.message)) {
                             sendAckFor(
                                 messageId = event.message.id,
                                 receiverId = event.message.senderId,
@@ -88,7 +91,7 @@ class MessageManager(
                         }
                     }
                     is TransportEvent.AckReceived -> {
-                        handleAckReceipt(event.messageId, event.transport, event.roundTripMs)
+                        handleAckReceipt(event.messageId, event.transport)
                     }
                 }
             }
@@ -130,7 +133,7 @@ class MessageManager(
 
         when (val validation = MessageProtocol.validate(packet)) {
             is MessageValidationResult.Invalid -> {
-                scope.launch { _errors.emit(validation.reason) }
+                scope.launch { _errors.emit("Message is too long. Please shorten it and try again.") }
                 return null
             }
             MessageValidationResult.Valid -> Unit
@@ -171,6 +174,10 @@ class MessageManager(
         if (!existing.isOutgoing || existing.deliveryStatus != DeliveryStatus.FAILED) return
 
         val targetTransport = transportOverride ?: existing.transport
+        if (dispatcher.connectedPeerId(targetTransport) != existing.receiverId) {
+            scope.launch { _errors.emit("Reconnect the original recipient before retrying this message.") }
+            return
+        }
         if (!dispatcher.isTransportConnected(targetTransport)) {
             scope.launch {
                 _errors.emit("${targetTransport.displayName} is not connected for retry.")
@@ -220,36 +227,45 @@ class MessageManager(
             )
         }
 
+        if (messageRepository.getMessage(packet.messageId)?.deliveryStatus == DeliveryStatus.DELIVERED) return
+        if (dispatcher.connectedPeerId(packet.transport) != packet.receiverId) {
+            finalizePermanentFailure(packet, attempt, "NOT_SENT", "The connected phone changed. Reconnect the original recipient before retrying.")
+            return
+        }
+        acknowledgementManager.trackPendingAck(
+            packet = packet,
+            payloadBytes = packet.content.toByteArray(Charsets.UTF_8).size,
+            sendDurationMs = 0L,
+            attempt = attempt,
+            startTimerImmediately = false,
+            onTimeoutRetry = { retryPacket, nextAttempt ->
+                handleAckTimeoutOrFailure(
+                    packet = retryPacket,
+                    nextAttempt = nextAttempt,
+                    allowAlternateRecovery = allowAlternateRecovery,
+                    wasTimeout = true
+                )
+            },
+            onPermanentFailure = { failedPacket, reason ->
+                handlePermanentTimeoutFailure(
+                    failedPacket = failedPacket,
+                    attempt = attempt,
+                    reason = reason,
+                    allowAlternateRecovery = allowAlternateRecovery
+                )
+            }
+        )
         val dispatchResult = dispatcher.dispatch(packet)
         if (dispatchResult != null) {
+            acknowledgementManager.updateDispatchMetadata(packet.messageId, dispatchResult)
+            acknowledgementManager.startTimeout(packet.messageId)
+            if (messageRepository.getMessage(packet.messageId)?.deliveryStatus == DeliveryStatus.DELIVERED) return
             lastDispatchMeta[packet.messageId] = dispatchResult
             messageRepository.updateDeliveryStatus(
                 messageId = packet.messageId,
                 transport = packet.transport,
                 status = DeliveryStatus.SENT,
                 retryCount = attempt
-            )
-            acknowledgementManager.trackPendingAck(
-                packet = packet,
-                payloadBytes = dispatchResult.payloadBytes,
-                sendDurationMs = dispatchResult.sendDurationMs,
-                attempt = attempt,
-                onTimeoutRetry = { retryPacket, nextAttempt ->
-                    handleAckTimeoutOrFailure(
-                        packet = retryPacket,
-                        nextAttempt = nextAttempt,
-                        allowAlternateRecovery = allowAlternateRecovery,
-                        wasTimeout = true
-                    )
-                },
-                onPermanentFailure = { failedPacket, reason ->
-                    handlePermanentTimeoutFailure(
-                        failedPacket = failedPacket,
-                        attempt = attempt,
-                        reason = reason,
-                        allowAlternateRecovery = allowAlternateRecovery
-                    )
-                }
             )
         } else {
             val switched = if (allowAlternateRecovery) {
@@ -341,6 +357,9 @@ class MessageManager(
             return false
         }
 
+        // Radio addresses are not interchangeable. Until a shared peer identity is
+        // established, only an exact recipient match permits alternate recovery.
+        if (packet.receiverId == "peer" || dispatcher.connectedPeerId(alternate) != packet.receiverId) return false
         state.alternateAttempted = true
         val note = "Recovering via ${alternate.displayName} ($reasonLabel)"
         val recoveredPacket = packet.copy(
@@ -379,6 +398,8 @@ class MessageManager(
         ackStatus: String,
         reason: String
     ) {
+        acknowledgementManager.cancelPending(failedPacket.messageId)
+        if (messageRepository.getMessage(failedPacket.messageId)?.deliveryStatus == DeliveryStatus.DELIVERED) return
         val meta = lastDispatchMeta.remove(failedPacket.messageId)
         val recState = recoveryStates.remove(failedPacket.messageId)
         messageRepository.updateDeliveryStatus(
@@ -439,7 +460,7 @@ class MessageManager(
                     sequenceNumber = packet.sequenceNumber,
                     deliveryStatus = DeliveryStatus.DELIVERED
                 )
-                messageRepository.recordIncomingIfUnique(chat)
+                if (!storeIncoming(chat)) return
                 sendAckFor(
                     messageId = packet.messageId,
                     receiverId = packet.senderId,
@@ -448,7 +469,10 @@ class MessageManager(
                 )
             }
             MessageType.ACK -> {
-                handleAckReceipt(packet.messageId, packet.transport, fallbackRttMs = 0L)
+                val outgoing = messageRepository.getMessage(packet.messageId) ?: return
+                if (!outgoing.isOutgoing || packet.sequenceNumber != outgoing.sequenceNumber ||
+                    packet.receiverId != outgoing.senderId) return
+                handleAckReceipt(packet.messageId, packet.transport)
             }
             MessageType.PING -> {
                 val (localId, localName) = localIdentityProvider()
@@ -469,6 +493,16 @@ class MessageManager(
             MessageType.CONTROL,
             MessageType.PONG -> Unit
         }
+    }
+
+    private suspend fun storeIncoming(message: ChatMessage): Boolean = try {
+        messageRepository.recordIncomingIfUnique(message)
+        true // Duplicate retransmissions must be acknowledged again as well.
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        _errors.emit("Unable to save the incoming message. Check your phone's free storage.")
+        false
     }
 
     private suspend fun sendAckFor(
@@ -494,13 +528,12 @@ class MessageManager(
 
     private suspend fun handleAckReceipt(
         messageId: String,
-        transport: TransportType,
-        fallbackRttMs: Long
+        transport: TransportType
     ) {
-        val receipt = acknowledgementManager.onAckReceived(messageId, transport)
+        val receipt = acknowledgementManager.onAckReceived(messageId, transport) ?: return
         val dispatchMeta = lastDispatchMeta.remove(messageId)
         val recState = recoveryStates.remove(messageId)
-        val latency = receipt?.roundTripMs ?: fallbackRttMs.takeIf { it > 0L }
+        val latency = receipt.roundTripMs
 
         val recoveryNote = when {
             recState != null && recState.alternateAttempted ->
@@ -531,13 +564,13 @@ class MessageManager(
             )
         }
 
-        if (receipt != null) {
+        run {
             dispatcher.recordAckTelemetry(transport, receipt.roundTripMs, receipt.payloadBytes)
             val event = TransmissionTelemetryEvent(
                 messageId = messageId,
                 transport = transport,
                 messageSizeBytes = receipt.payloadBytes,
-                sendDurationMs = dispatchMeta?.sendDurationMs ?: receipt.sendDurationMs,
+                sendDurationMs = (dispatchMeta?.sendDurationMs ?: receipt.sendDurationMs).takeIf { it > 0L },
                 ackLatencyMs = receipt.roundTripMs,
                 ackStatus = "ACKED",
                 deliveryOutcome = DeliveryStatus.DELIVERED.name,

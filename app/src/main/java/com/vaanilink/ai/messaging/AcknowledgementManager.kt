@@ -1,6 +1,7 @@
 package com.vaanilink.ai.messaging
 
 import com.vaanilink.ai.domain.model.TransportType
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -47,12 +48,13 @@ class AcknowledgementManager(
         payloadBytes: Int,
         sendDurationMs: Long,
         attempt: Int = 0,
+        startTimerImmediately: Boolean = true,
         onTimeoutRetry: suspend (packet: MessagePacket, nextAttempt: Int) -> Unit,
         onPermanentFailure: suspend (packet: MessagePacket, reason: String) -> Unit
     ) {
         pendingAcks.remove(packet.messageId)?.timerJob?.cancel()
         val dispatchedAt = timeProviderMs()
-        val job = scope.launch {
+        val job = scope.launch(start = CoroutineStart.LAZY) {
             delay(ackTimeoutMs)
             val removed = pendingAcks.remove(packet.messageId) ?: return@launch
             if (removed.attempt < maxRetries) {
@@ -60,7 +62,7 @@ class AcknowledgementManager(
             } else {
                 onPermanentFailure(
                     removed.packet,
-                    "ACK timed out after ${removed.attempt + 1} attempts (${ackTimeoutMs} ms window)."
+                    "Delivery was not confirmed. Keep both phones nearby and tap Retry."
                 )
             }
         }
@@ -72,6 +74,7 @@ class AcknowledgementManager(
             sendDurationMs = sendDurationMs,
             timerJob = job
         )
+        if (startTimerImmediately) job.start()
     }
 
     suspend fun handleTransmitFailure(
@@ -87,13 +90,14 @@ class AcknowledgementManager(
         } else {
             onPermanentFailure(
                 packet,
-                "Transmission failed after ${attempt + 1} attempts over ${packet.transport.displayName}."
+                "Unable to send. Reconnect the other phone and tap Retry."
             )
         }
     }
 
     fun onAckReceived(messageId: String, transport: TransportType): AckReceipt? {
-        val pending = pendingAcks.remove(messageId) ?: return null
+        val pending = pendingAcks[messageId] ?: return null
+        if (pending.packet.transport != transport || !pendingAcks.remove(messageId, pending)) return null
         pending.timerJob.cancel()
         val rtt = (timeProviderMs() - pending.dispatchedAtMs).coerceAtLeast(1L)
         return AckReceipt(
@@ -104,6 +108,20 @@ class AcknowledgementManager(
             sendDurationMs = pending.sendDurationMs,
             retryCount = pending.attempt
         )
+    }
+
+    fun startTimeout(messageId: String) {
+        pendingAcks[messageId]?.timerJob?.start()
+    }
+
+    fun cancelPending(messageId: String) {
+        pendingAcks.remove(messageId)?.timerJob?.cancel()
+    }
+
+    fun updateDispatchMetadata(messageId: String, result: DispatchResult) {
+        pendingAcks.computeIfPresent(messageId) { _, pending ->
+            pending.copy(payloadBytes = result.payloadBytes, sendDurationMs = result.sendDurationMs)
+        }
     }
 
     fun pendingCount(): Int = pendingAcks.size

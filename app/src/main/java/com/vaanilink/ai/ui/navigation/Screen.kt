@@ -18,7 +18,7 @@ sealed class Screen(
 ) {
     data object Splash : Screen("splash", "VaaniLink AI")
     data object Dashboard : Screen("dashboard", "Home", Icons.Rounded.Dashboard)
-    data object Discovery : Screen("discovery", "Discovery", Icons.Rounded.Radar)
+    data object Discovery : Screen("discovery", "Devices", Icons.Rounded.Radar)
     data object Messaging : Screen("messaging", "Messages", Icons.Rounded.ChatBubbleOutline)
     data object AdaptiveLink : Screen("adaptive_link", "Adaptive Link", Icons.Rounded.AutoAwesome)
     data object NetworkMonitoring : Screen("network_monitoring", "Network Monitor", Icons.Rounded.Speed)
@@ -29,7 +29,7 @@ sealed class Screen(
     companion object {
         // Compute dynamically (or lazy) so Screen.<clinit> never reads uninitialized subclass singletons.
         val primaryTabs: List<Screen>
-            get() = listOf(Dashboard, Discovery, Messaging, AdaptiveLink, Settings)
+            get() = listOf(Dashboard, Messaging, Discovery, Settings)
 
         val allScreens: List<Screen>
             get() = listOf(

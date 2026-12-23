@@ -48,5 +48,7 @@ class DashboardViewModel(
         )
     )
 
+    val recentMessages = repository.messages
+
     fun refresh() = repository.refreshAllTransports()
 }

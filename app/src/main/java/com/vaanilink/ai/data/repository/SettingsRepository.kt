@@ -58,32 +58,32 @@ class SettingsRepository(private val context: Context) {
         val items = mutableListOf<PermissionStatusItem>()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             items += statusItem(
-                "Bluetooth Scan",
+                "Find Bluetooth devices",
                 Manifest.permission.BLUETOOTH_SCAN,
-                "Required on Android 12+ to discover nearby Bluetooth devices."
+                "Find phones near you using Bluetooth."
             )
             items += statusItem(
-                "Bluetooth Connect",
+                "Connect with Bluetooth",
                 Manifest.permission.BLUETOOTH_CONNECT,
-                "Required on Android 12+ to pair and open RFCOMM connections."
+                "Pair with another phone and exchange messages."
             )
             items += statusItem(
-                "Bluetooth Advertise",
+                "Make this phone visible",
                 Manifest.permission.BLUETOOTH_ADVERTISE,
-                "Required on Android 12+ to accept incoming Bluetooth visibility."
+                "Let another phone find this phone over Bluetooth."
             )
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             items += statusItem(
-                "Nearby Wi-Fi Devices",
+                "Find Wi-Fi devices",
                 Manifest.permission.NEARBY_WIFI_DEVICES,
-                "Required on Android 13+ for Wi-Fi Direct peer discovery."
+                "Find nearby phones using Wi-Fi Direct."
             )
         }
         items += statusItem(
-            "Fine Location",
+            "Nearby discovery access",
             Manifest.permission.ACCESS_FINE_LOCATION,
-            "Required for Wi-Fi P2P and legacy Bluetooth device discovery."
+            "Android may require location access to find nearby devices."
         )
         return items
     }

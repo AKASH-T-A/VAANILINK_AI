@@ -54,6 +54,41 @@ class RoomTelemetryAndCsvTest {
     }
 
     @Test
+    fun messageStartupKeepsNewMessagesAndPersistsStatusInOrder() = runBlocking<Unit> {
+        val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
+        val repo = com.vaanilink.ai.messaging.MessageRepository(db.messageDao(), scope)
+        val outgoing = com.vaanilink.ai.domain.model.ChatMessage(
+            id = "startup-new", senderName = "You", content = "During startup", timestampMs = 100L,
+            isOutgoing = true, transport = TransportType.BLUETOOTH_CLASSIC, deliveryStatus = DeliveryStatus.SENDING
+        )
+        repo.addOutgoing(outgoing)
+        repo.updateDeliveryStatus(outgoing.id, DeliveryStatus.SENT)
+        repo.updateDeliveryStatus(outgoing.id, DeliveryStatus.DELIVERED)
+        repo.updateDeliveryStatus(outgoing.id, DeliveryStatus.FAILED)
+        // Awaiting a durable incoming insertion also drains all preceding writes.
+        val incoming = outgoing.copy(id = "barrier", isOutgoing = false, deliveryStatus = DeliveryStatus.DELIVERED)
+        assertTrue(repo.recordIncomingIfUnique(incoming))
+        assertTrue(!repo.recordIncomingIfUnique(incoming))
+        assertEquals(2, repo.messages.value.size)
+        assertEquals(DeliveryStatus.DELIVERED, repo.getMessage(outgoing.id)?.deliveryStatus)
+        assertEquals("DELIVERED", db.messageDao().getAllOnce().first { it.messageId == outgoing.id }.deliveryStatus)
+        scope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
+    }
+
+    @Test
+    fun interruptedMessagesBecomeRetryableAndRecentQueryIsBounded() = runBlocking {
+        val original = com.vaanilink.ai.domain.model.ChatMessage(
+            id = "old", senderName = "You", content = "Saved", timestampMs = 1L,
+            isOutgoing = true, transport = TransportType.BLUETOOTH_CLASSIC, deliveryStatus = DeliveryStatus.SENT
+        )
+        db.messageDao().insertIfNew(MessageEntity.fromDomainModel(original))
+        db.messageDao().insertIfNew(MessageEntity.fromDomainModel(original.copy(id = "new", timestampMs = 2L)))
+        db.messageDao().markInterruptedMessagesFailed()
+        assertEquals("new", db.messageDao().getRecent(1).single().messageId)
+        assertTrue(db.messageDao().getAllOnce().all { it.deliveryStatus == "FAILED" })
+    }
+
+    @Test
     fun throughputCalculatorNeverSubstitutesZeroForMissingMeasurements() {
         assertNull(NetworkPerformanceCalculator.calculateThroughputKbps(null, 25L))
         assertNull(NetworkPerformanceCalculator.calculateThroughputKbps(100, null))

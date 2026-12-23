@@ -9,6 +9,7 @@ plugins {
 subprojects {
     val localAppData = System.getenv("LOCALAPPDATA")
     if (!localAppData.isNullOrBlank() && rootDir.absolutePath.contains("OneDrive", ignoreCase = true)) {
-        layout.buildDirectory.set(file("$localAppData/VaaniLinkAI/build/${project.name}"))
+        val checkoutId = Integer.toHexString(rootDir.canonicalPath.hashCode())
+        layout.buildDirectory.set(file("$localAppData/VaaniLinkAI/build/$checkoutId/${project.name}"))
     }
 }

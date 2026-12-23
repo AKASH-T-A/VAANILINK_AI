@@ -21,6 +21,12 @@ interface MessageDao {
     @Query("SELECT * FROM messages ORDER BY timestampMs ASC")
     suspend fun getAllOnce(): List<MessageEntity>
 
+    @Query("SELECT * FROM messages ORDER BY timestampMs DESC, messageId DESC LIMIT :limit")
+    suspend fun getRecent(limit: Int): List<MessageEntity>
+
+    @Query("UPDATE messages SET deliveryStatus = 'FAILED' WHERE isOutgoing = 1 AND deliveryStatus IN ('SENDING', 'SENT')")
+    suspend fun markInterruptedMessagesFailed()
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertIfNew(entity: MessageEntity): Long
 

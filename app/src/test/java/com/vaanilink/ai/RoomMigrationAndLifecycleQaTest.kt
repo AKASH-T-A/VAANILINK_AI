@@ -335,7 +335,7 @@ class RoomMigrationAndLifecycleQaTest {
         assertEquals("splash", splashRoute)
         val primaryRoutes = com.vaanilink.ai.ui.navigation.Screen.primaryTabs.map { it.route }
         val allRoutes = com.vaanilink.ai.ui.navigation.Screen.allScreens.map { it.route }
-        assertEquals(5, primaryRoutes.size)
+        assertEquals(listOf("dashboard", "messaging", "discovery", "settings"), primaryRoutes)
         assertEquals(9, allRoutes.size)
         assertTrue(allRoutes.containsAll(primaryRoutes))
     }

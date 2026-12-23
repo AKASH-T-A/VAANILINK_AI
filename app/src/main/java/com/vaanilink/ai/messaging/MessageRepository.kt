@@ -4,122 +4,131 @@ import com.vaanilink.ai.data.local.dao.MessageDao
 import com.vaanilink.ai.data.local.entity.MessageEntity
 import com.vaanilink.ai.domain.model.ChatMessage
 import com.vaanilink.ai.domain.model.DeliveryStatus
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
-import java.util.Collections
+import com.vaanilink.ai.domain.model.TransportType
+import kotlinx.coroutines.*
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.*
 
-/**
- * Thread-safe repository storing unified chat messages, enforcing
- * duplicate-message prevention using unique message IDs, and syncing with Room.
- */
+/** Serializes persistence and bounds the visible history without deleting stored messages. */
 class MessageRepository(
     private val messageDao: MessageDao? = null,
     private val ioScope: CoroutineScope? = null
 ) {
-
-    private val seenMessageIds: MutableSet<String> =
-        Collections.synchronizedSet(HashSet())
-
+    companion object { const val RECENT_MESSAGE_LIMIT = 500 }
     private val _messages = MutableStateFlow<List<ChatMessage>>(emptyList())
     val messages: StateFlow<List<ChatMessage>> = _messages.asStateFlow()
+    private val _storageError = MutableStateFlow<String?>(null)
+    val storageError: StateFlow<String?> = _storageError.asStateFlow()
+    private val writes = Channel<suspend () -> Unit>(Channel.UNLIMITED)
+    @Volatile private var clearedDuringStartup = false
+    private val persistent = messageDao != null && ioScope != null
 
     init {
-        if (messageDao != null && ioScope != null) {
-            ioScope.launch(Dispatchers.IO) {
-                val persisted = messageDao.getAllOnce().map { it.toDomainModel() }
-                persisted.forEach { seenMessageIds.add(it.id) }
-                _messages.update { current ->
-                    val existingIds = current.map { it.id }.toHashSet()
-                    (persisted + current.filterNot { existingIds.contains(it.id) })
-                        .sortedBy { it.timestampMs }
+        if (persistent) {
+            ioScope!!.launch(Dispatchers.IO) {
+                try {
+                    messageDao!!.markInterruptedMessagesFailed()
+                    val persisted = messageDao.getRecent(RECENT_MESSAGE_LIMIT).map { it.toDomainModel() }
+                    _messages.update { current ->
+                        // New in-memory records and statuses take precedence over the startup snapshot.
+                        if (clearedDuringStartup) current
+                        else bounded((persisted + current).associateBy { it.id }.values.toList())
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    storageFailure()
+                }
+                for (write in writes) {
+                    try { write() }
+                    catch (e: CancellationException) { throw e }
+                    catch (_: Exception) { storageFailure() }
                 }
             }
         }
     }
 
+    private fun storageFailure() {
+        _storageError.value = "Unable to save messages. Check your phone's free storage and reopen the app."
+    }
+
+    private fun bounded(messages: List<ChatMessage>): List<ChatMessage> {
+        val ordered = messages.sortedBy { it.timestampMs }
+        val recentIds = ordered.takeLast(RECENT_MESSAGE_LIMIT).mapTo(HashSet()) { it.id }
+        return ordered.filter {
+            it.id in recentIds || it.deliveryStatus == DeliveryStatus.SENDING || it.deliveryStatus == DeliveryStatus.SENT
+        }
+    }
+
+    @Synchronized
     fun addOutgoing(message: ChatMessage): Boolean {
-        if (!seenMessageIds.add(message.id)) {
-            return false
-        }
-        _messages.update { current -> current + message }
-        persistInsert(message)
+        if (getMessage(message.id) != null) return false
+        _messages.update { bounded(it + message) }
+        enqueue { messageDao!!.insertIfNew(MessageEntity.fromDomainModel(message)) }
         return true
     }
 
-    /**
-     * Records an incoming message only if its messageId has not been processed before.
-     * Returns true if inserted, false if it was a duplicate retransmission.
-     */
-    fun recordIncomingIfUnique(message: ChatMessage): Boolean {
-        if (!seenMessageIds.add(message.id)) {
-            return false
+    /** The receiver only acknowledges after durable insertion (including duplicate detection). */
+    suspend fun recordIncomingIfUnique(message: ChatMessage): Boolean {
+        if (!persistent) {
+            synchronized(this) {
+                if (getMessage(message.id) != null) return false
+                _messages.update { bounded(it + message) }
+                return true
+            }
         }
-        _messages.update { current -> current + message }
-        persistInsert(message)
-        return true
+        val result = CompletableDeferred<Boolean>()
+        writes.send {
+            try {
+                val inserted = messageDao!!.insertIfNew(MessageEntity.fromDomainModel(message)) != -1L
+                if (inserted) _messages.update { bounded(it + message) }
+                result.complete(inserted)
+            } catch (e: Exception) {
+                result.completeExceptionally(e)
+                throw e
+            }
+        }
+        return result.await()
     }
 
+    @Synchronized
     fun updateDeliveryStatus(
         messageId: String,
         status: DeliveryStatus,
-        transport: com.vaanilink.ai.domain.model.TransportType? = null,
+        transport: TransportType? = null,
         retryCount: Int? = null,
         ackLatencyMs: Long? = null,
         recoveryNote: String? = null
     ) {
+        val existing = getMessage(messageId) ?: return
+        // A late send completion or timeout must never undo an acknowledged delivery.
+        if (existing.deliveryStatus == DeliveryStatus.DELIVERED && status != DeliveryStatus.DELIVERED) return
         _messages.update { current ->
             current.map { msg ->
-                if (msg.id == messageId) {
-                    msg.copy(
-                        transport = transport ?: msg.transport,
-                        deliveryStatus = status,
-                        retryCount = retryCount ?: msg.retryCount,
-                        ackLatencyMs = ackLatencyMs ?: msg.ackLatencyMs,
-                        recoveryNote = recoveryNote ?: msg.recoveryNote
-                    )
-                } else {
-                    msg
-                }
-            }
-        }
-        if (messageDao != null && ioScope != null) {
-            ioScope.launch(Dispatchers.IO) {
-                messageDao.updateDeliveryStatus(
-                    messageId = messageId,
-                    transport = transport?.name,
-                    status = status.name,
-                    retryCount = retryCount,
-                    ackLatencyMs = ackLatencyMs,
-                    recoveryNote = recoveryNote
+                if (msg.id != messageId) msg else msg.copy(
+                    transport = transport ?: msg.transport,
+                    deliveryStatus = status,
+                    retryCount = retryCount ?: msg.retryCount,
+                    ackLatencyMs = ackLatencyMs ?: msg.ackLatencyMs,
+                    recoveryNote = recoveryNote ?: msg.recoveryNote
                 )
             }
         }
+        enqueue {
+            messageDao!!.updateDeliveryStatus(messageId, transport?.name, status.name, retryCount, ackLatencyMs, recoveryNote)
+        }
     }
 
-    fun getMessage(messageId: String): ChatMessage? {
-        return _messages.value.firstOrNull { it.id == messageId }
-    }
+    fun getMessage(messageId: String): ChatMessage? = _messages.value.firstOrNull { it.id == messageId }
 
+    @Synchronized
     fun clear() {
-        seenMessageIds.clear()
+        clearedDuringStartup = true
         _messages.value = emptyList()
-        if (messageDao != null && ioScope != null) {
-            ioScope.launch(Dispatchers.IO) {
-                messageDao.clearAll()
-            }
-        }
+        enqueue { messageDao!!.clearAll() }
     }
 
-    private fun persistInsert(message: ChatMessage) {
-        if (messageDao != null && ioScope != null) {
-            ioScope.launch(Dispatchers.IO) {
-                messageDao.insertIfNew(MessageEntity.fromDomainModel(message))
-            }
-        }
+    private fun enqueue(write: suspend () -> Unit) {
+        if (persistent && writes.trySend(write).isFailure) storageFailure()
     }
 }

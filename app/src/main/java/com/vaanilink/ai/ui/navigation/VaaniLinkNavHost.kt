@@ -98,8 +98,8 @@ fun VaaniLinkNavHost(
                             },
                             label = {
                                 Text(
-                                    text = tab.title,
-                                    maxLines = 1,
+                                    text = if (tab == Screen.Messaging) "Chats" else tab.title,
+                                    maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
@@ -111,7 +111,7 @@ fun VaaniLinkNavHost(
     ) { innerPadding ->
         NavHost(
             navController = navController,
-            startDestination = Screen.Splash.route,
+            startDestination = Screen.Dashboard.route,
             modifier = Modifier.padding(innerPadding)
         ) {
             composable(Screen.Splash.route) {
@@ -176,7 +176,8 @@ fun VaaniLinkNavHost(
                 val vm: SettingsViewModel = viewModel(factory = viewModelFactory)
                 SettingsScreen(
                     viewModel = vm,
-                    onRequestPermissions = onRequestPermissions
+                    onRequestPermissions = onRequestPermissions,
+                    onNavigate = { navController.navigate(it) { launchSingleTop = true } }
                 )
             }
         }

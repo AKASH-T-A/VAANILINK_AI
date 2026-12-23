@@ -25,7 +25,7 @@ private val LightColors = lightColorScheme(
     surfaceVariant = SubtleGrey50,
     onSurfaceVariant = SubtleGrey600,
     outline = SubtleGrey200,
-    error = StatusError,
+    error = androidx.compose.ui.graphics.Color(0xFFB3261E),
     onError = PureWhite
 )
 
@@ -47,7 +47,7 @@ private val DarkColors = darkColorScheme(
     surfaceVariant = NavySurface,
     onSurfaceVariant = SubtleGrey400,
     outline = SubtleGrey800,
-    error = StatusError,
+    error = androidx.compose.ui.graphics.Color(0xFFFFB4AB),
     onError = PureWhite
 )
 

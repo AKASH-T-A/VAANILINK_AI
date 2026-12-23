@@ -134,7 +134,7 @@ class TransportRepository(
         bluetoothState,
         wifiDirectState,
         _referenceMessageSizeBytes,
-        _preferredMlModel
+        combine(_preferredMlModel, linkSelectionEngine.modelEpoch) { model, _ -> model }
     ) { mode, bt, wifi, msgSize, model ->
         linkSelectionEngine.preferredModel = model
         adaptiveEngine.selectLink(mode, bt, wifi, msgSize)
@@ -149,23 +149,9 @@ class TransportRepository(
         )
     )
 
-    val activeTransport: StateFlow<TransportType> = combine(
-        bluetoothState,
-        wifiDirectState,
-        _selectedTransport,
-        currentAdaptiveSelection
-    ) { bt, wifi, preferred, adaptive ->
-        val btConnected = bt.connectionState == TransportConnectionState.CONNECTED
-        val wifiConnected = wifi.connectionState == TransportConnectionState.CONNECTED
-        when {
-            adaptive.selectedTransport != TransportType.NONE -> adaptive.selectedTransport
-            preferred == TransportType.BLUETOOTH_CLASSIC && btConnected -> TransportType.BLUETOOTH_CLASSIC
-            preferred == TransportType.WIFI_DIRECT && wifiConnected -> TransportType.WIFI_DIRECT
-            wifiConnected -> TransportType.WIFI_DIRECT
-            btConnected -> TransportType.BLUETOOTH_CLASSIC
-            else -> TransportType.NONE
-        }
-    }.stateIn(scope, SharingStarted.Eagerly, TransportType.NONE)
+    val activeTransport: StateFlow<TransportType> = currentAdaptiveSelection
+        .map { it.selectedTransport }
+        .stateIn(scope, SharingStarted.Eagerly, TransportType.NONE)
 
     val messageRepository = MessageRepository(
         messageDao = database?.messageDao(),
@@ -287,6 +273,11 @@ class TransportRepository(
         .stateIn(scope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     init {
+        scope.launch {
+            messageRepository.storageError.collect { error ->
+                if (error != null) _lastError.value = error
+            }
+        }
         scope.launch {
             messageManager.errors.collect { error ->
                 _lastError.value = error
@@ -525,9 +516,9 @@ class TransportRepository(
         }
     }
 
-    fun sendMessage(text: String) {
+    fun sendMessage(text: String): Boolean {
         val trimmed = text.trim()
-        if (trimmed.isEmpty()) return
+        if (trimmed.isEmpty()) return false
 
         _lastError.value = null
         val bt = bluetoothState.value
@@ -542,8 +533,8 @@ class TransportRepository(
         )
 
         if (selection.selectedTransport == TransportType.NONE) {
-            _lastError.value = selection.explanation
-            return
+            _lastError.value = "No usable connection. Open Devices and connect a nearby phone."
+            return false
         }
 
         val messageId = messageManager.sendMessage(
@@ -562,6 +553,7 @@ class TransportRepository(
                 )
             }
         }
+        return messageId != null
     }
 
     fun retryMessage(messageId: String) {

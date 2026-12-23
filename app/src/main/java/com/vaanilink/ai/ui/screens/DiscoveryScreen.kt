@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -103,15 +102,23 @@ fun DiscoveryScreen(
         viewModel.refreshStates()
     }
 
-    DisposableEffect(lifecycleOwner) {
+    DisposableEffect(lifecycleOwner, viewModel) {
         val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) {
+                viewModel.stopBluetoothScan()
+                viewModel.stopWifiDirectScan()
+            }
             if (event == Lifecycle.Event.ON_RESUME) {
                 isLocationEnabled = checkLocationEnabled(context)
                 viewModel.refreshStates()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            viewModel.stopBluetoothScan()
+            viewModel.stopWifiDirectScan()
+        }
     }
 
     LazyColumn(
@@ -126,8 +133,8 @@ fun DiscoveryScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 SectionHeader(
-                    title = "Device Discovery",
-                    subtitle = "Independent Bluetooth Classic & Wi-Fi Direct peer scanning",
+                    title = "Nearby devices",
+                    subtitle = "Connect using Bluetooth or Wi-Fi Direct",
                     modifier = Modifier.weight(1f)
                 )
                 IconButton(
@@ -193,7 +200,7 @@ fun DiscoveryScreen(
                         tint = MaterialTheme.colorScheme.primary
                     )
                     Text(
-                        text = "Peer Requirement: Install and open VaaniLink AI on both smartphones. Standard Bluetooth headphones/speakers cannot exchange P2P packets.",
+                        text = "Open VaaniLink AI on both phones and keep them nearby. Headphones and speakers cannot receive messages.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -212,14 +219,14 @@ fun DiscoveryScreen(
                         Text(
                             text = error,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = StatusError,
+                            color = MaterialTheme.colorScheme.error,
                             modifier = Modifier.weight(1f)
                         )
                         IconButton(onClick = { viewModel.dismissError() }) {
                             Icon(
                                 imageVector = Icons.Rounded.Close,
                                 contentDescription = "Dismiss error",
-                                tint = StatusError
+                                tint = MaterialTheme.colorScheme.error
                             )
                         }
                     }
@@ -255,14 +262,14 @@ fun DiscoveryScreen(
             item {
                 UnavailableStateBanner(
                     title = if (state.bluetooth.isDiscovering) {
-                        "Scanning for Live Nearby Bluetooth Devices..."
+                        "Searching for nearby phones..."
                     } else {
-                        "No Live Nearby Bluetooth Devices Found"
+                        "No nearby Bluetooth devices found"
                     },
                     description = if (state.bluetooth.isDiscovering) {
                         "Ensure the target smartphone has Bluetooth ON and Discoverable enabled."
                     } else {
-                        state.bluetooth.statusMessage
+                        "Keep both phones nearby and try searching again."
                     },
                     icon = Icons.Rounded.Bluetooth
                 )
@@ -345,8 +352,8 @@ fun DiscoveryScreen(
         if (state.wifiDirect.discoveredDevices.isEmpty()) {
             item {
                 UnavailableStateBanner(
-                    title = "No Wi-Fi Direct Peers Discovered",
-                    description = state.wifiDirect.statusMessage,
+                    title = "No Wi-Fi Direct devices found",
+                    description = "Turn on Wi-Fi on both phones, then search again.",
                     icon = Icons.Rounded.Wifi
                 )
             }
@@ -383,10 +390,9 @@ private fun TransportSectionHeader(
     secondaryActionLabel: String? = null
 ) {
     VaaniCard {
-        Row(
+        Column(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -411,8 +417,7 @@ private fun TransportSectionHeader(
         Spacer(modifier = Modifier.height(6.dp))
         Text(
             text = buildString {
-                append("Hardware: ${endpointState.hardwareAvailability.label}")
-                endpointState.roleLabel?.let { append(" • Role: $it") }
+                append(endpointState.hardwareAvailability.label)
                 endpointState.connectedDeviceName?.let { append(" • Peer: $it") }
             },
             style = MaterialTheme.typography.bodyMedium,
@@ -505,12 +510,11 @@ private fun DiscoveredDeviceCard(
     onPairAndConnect: (() -> Unit)? = null
 ) {
     VaaniCard {
-        Row(
+        Column(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Column(modifier = Modifier.weight(1f)) {
+            Column(modifier = Modifier.fillMaxWidth()) {
                 Text(
                     text = device.name.ifBlank { "Unnamed Device" },
                     style = MaterialTheme.typography.titleMedium,
@@ -518,13 +522,7 @@ private fun DiscoveredDeviceCard(
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = buildString {
-                        device.deviceCategory?.let { append("$it • ") }
-                        append(device.address)
-                        if (device.isPairedOrSaved) append(" • Paired")
-                        if (device.isGroupOwner == true) append(" • Group Owner")
-                        device.rssiDbm?.let { append(" • $it dBm") }
-                    },
+                    text = if (device.isPairedOrSaved) "Previously paired phone" else "Nearby device",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

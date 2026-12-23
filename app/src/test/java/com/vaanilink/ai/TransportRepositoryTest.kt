@@ -155,7 +155,7 @@ class TransportRepositoryTest {
         advanceUntilIdle()
 
         assertEquals(2, repo.messages.value.size)
-        assertEquals(TransportType.BLUETOOTH_CLASSIC, repo.messages.value.last().transport)
+        assertEquals(TransportType.BLUETOOTH_CLASSIC, repo.messages.value.first { it.id == "incoming-bt-1" }.transport)
         assertEquals(1, bt.sentFrames.size) // Auto-ACK sent over BT
     }
 }

@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.vaanilink.ai.ui.navigation.Screen
 import com.vaanilink.ai.domain.model.ThemeMode
 import com.vaanilink.ai.ui.components.SectionHeader
 import com.vaanilink.ai.ui.components.StatusBadge
@@ -46,7 +47,8 @@ import com.vaanilink.ai.ui.viewmodel.SettingsViewModel
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel,
-    onRequestPermissions: (List<String>) -> Unit
+    onRequestPermissions: (List<String>) -> Unit,
+    onNavigate: (String) -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -63,7 +65,7 @@ fun SettingsScreen(
         item {
             SectionHeader(
                 title = "Settings",
-                subtitle = "Theme appearance, runtime permissions, and application info"
+                subtitle = "Appearance, nearby connections, and help"
             )
         }
 
@@ -79,7 +81,7 @@ fun SettingsScreen(
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary
                     )
-                    Text("Appearance Theme", style = MaterialTheme.typography.titleMedium)
+                    Text("Appearance", style = MaterialTheme.typography.titleMedium)
                 }
                 Spacer(modifier = Modifier.height(10.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -106,7 +108,7 @@ fun SettingsScreen(
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary
                     )
-                    Text("Runtime Permissions", style = MaterialTheme.typography.titleMedium)
+                    Text("Nearby device permissions", style = MaterialTheme.typography.titleMedium)
                 }
                 Spacer(modifier = Modifier.height(10.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -135,7 +137,7 @@ fun SettingsScreen(
                     }
                 }
                 Spacer(modifier = Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
                         onClick = { onRequestPermissions(state.requiredRuntimePermissions) }
                     ) {
@@ -143,7 +145,7 @@ fun SettingsScreen(
                             imageVector = Icons.Rounded.CheckCircle,
                             contentDescription = null
                         )
-                        Text(" Request Permissions")
+                        Text(" Allow access")
                     }
                     OutlinedButton(
                         onClick = {
@@ -164,6 +166,26 @@ fun SettingsScreen(
             }
         }
 
+        item {
+            VaaniCard {
+                Text("Accessibility", style = MaterialTheme.typography.titleMedium)
+                Text("Text follows your phone's font size settings.", style = MaterialTheme.typography.bodyLarge)
+                OutlinedButton(onClick = {
+                    context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                }) { Text("Open accessibility settings") }
+            }
+        }
+        item {
+            VaaniCard {
+                Text("Advanced tools", style = MaterialTheme.typography.titleMedium)
+                Text("Connection preferences and diagnostics", style = MaterialTheme.typography.bodyMedium)
+                listOf(Screen.AdaptiveLink, Screen.NetworkMonitoring, Screen.MlAnalytics, Screen.ExperimentMode).forEach { screen ->
+                    OutlinedButton(onClick = { onNavigate(screen.route) }, modifier = Modifier.fillMaxWidth()) {
+                        Text(screen.title)
+                    }
+                }
+            }
+        }
         // Application Information
         item {
             VaaniCard {
@@ -180,9 +202,9 @@ fun SettingsScreen(
                 }
                 Spacer(modifier = Modifier.height(10.dp))
                 Text("Name: VaaniLink AI", style = MaterialTheme.typography.bodyMedium)
-                Text("Package: ${state.packageName}", style = MaterialTheme.typography.bodyMedium)
+                Text("Messages travel directly between nearby connected phones.", style = MaterialTheme.typography.bodyMedium)
                 Text("Version: ${state.appVersion}", style = MaterialTheme.typography.bodyMedium)
-                Text("Architecture: MVVM + Jetpack Compose + Material 3", style = MaterialTheme.typography.bodyMedium)
+                Text("Delivered means the other phone acknowledged the message. It does not mean the person has read it.", style = MaterialTheme.typography.bodyMedium)
                 Text("Minimum SDK: Android 8.0 (API 26)", style = MaterialTheme.typography.bodyMedium)
             }
         }
