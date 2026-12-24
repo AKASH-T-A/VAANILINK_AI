@@ -33,7 +33,7 @@ class MessagingAccessibilityUiTest {
                 VaaniLinkTheme { DashboardScreen(viewModel) { destination = it } }
             }
         }
-        compose.onNodeWithText("Send a message").performScrollTo().assertIsDisplayed().performClick()
+        compose.onNodeWithText("Find nearby devices").performScrollTo().assertIsDisplayed().performClick()
         assertEquals("discovery", destination)
         repository.release()
     }

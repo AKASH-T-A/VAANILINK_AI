@@ -4,7 +4,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.ChatBubbleOutline
 import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.Radar
+import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Speed
@@ -16,9 +16,8 @@ sealed class Screen(
     val title: String,
     val icon: ImageVector? = null
 ) {
-    data object Splash : Screen("splash", "VaaniLink AI")
     data object Dashboard : Screen("dashboard", "Home", Icons.Rounded.Home)
-    data object Discovery : Screen("discovery", "Devices", Icons.Rounded.Radar)
+    data object Discovery : Screen("discovery", "Devices", Icons.Rounded.Devices)
     data object Messaging : Screen("messaging", "Messages", Icons.Rounded.ChatBubbleOutline)
     data object AdaptiveLink : Screen("adaptive_link", "Adaptive Link", Icons.Rounded.AutoAwesome)
     data object NetworkMonitoring : Screen("network_monitoring", "Network Monitor", Icons.Rounded.Speed)
@@ -33,7 +32,6 @@ sealed class Screen(
 
         val allScreens: List<Screen>
             get() = listOf(
-                Splash,
                 Dashboard,
                 Discovery,
                 Messaging,

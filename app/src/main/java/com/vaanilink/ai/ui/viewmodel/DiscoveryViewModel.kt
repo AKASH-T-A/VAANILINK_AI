@@ -95,6 +95,7 @@ class DiscoveryViewModel(private val repository: TransportRepository) : ViewMode
     }
 
     fun disconnect(transport: TransportType) = repository.disconnectTransport(transport)
+    fun openChat(recipient: String) = repository.openChat(recipient)
     fun dismissError() = repository.clearError()
     override fun onCleared() = stopScan()
 }

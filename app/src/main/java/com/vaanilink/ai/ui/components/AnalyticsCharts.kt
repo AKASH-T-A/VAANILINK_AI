@@ -30,12 +30,12 @@ import androidx.compose.ui.unit.dp
 import com.vaanilink.ai.analytics.ExperimentHistoryPoint
 import com.vaanilink.ai.analytics.LinkSelectionDistribution
 import com.vaanilink.ai.domain.model.MlModelEvaluation
-import com.vaanilink.ai.ui.theme.NavyPrimary
-import com.vaanilink.ai.ui.theme.RoyalBlue
-import com.vaanilink.ai.ui.theme.RoyalBlueSoft
+import com.vaanilink.ai.ui.theme.GraphInk
+import com.vaanilink.ai.ui.theme.GraphDark
+import com.vaanilink.ai.ui.theme.GraphLight
 import com.vaanilink.ai.ui.theme.StatusSuccess
 import com.vaanilink.ai.ui.theme.StatusWarning
-import com.vaanilink.ai.ui.theme.SteelBlue
+import com.vaanilink.ai.ui.theme.GraphMid
 import java.util.Locale
 
 data class ChartBarEntry(
@@ -135,8 +135,8 @@ fun ModelPerformanceComparisonChart(
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            LegendDot("Decision Tree", RoyalBlue)
-            LegendDot("Random Forest", SteelBlue)
+            LegendDot("Decision Tree", GraphDark)
+            LegendDot("Random Forest", GraphMid)
         }
         Canvas(
             modifier = Modifier
@@ -154,7 +154,7 @@ fun ModelPerformanceComparisonChart(
 
                 if (scores.first != null) {
                     drawRoundRect(
-                        color = RoyalBlue,
+                        color = GraphDark,
                         topLeft = Offset(xStart, size.height - dtVal * maxH),
                         size = Size(barWidth, dtVal * maxH),
                         cornerRadius = CornerRadius(10f, 10f)
@@ -162,7 +162,7 @@ fun ModelPerformanceComparisonChart(
                 }
                 if (scores.second != null) {
                     drawRoundRect(
-                        color = SteelBlue,
+                        color = GraphMid,
                         topLeft = Offset(xStart + barWidth + 8f, size.height - rfVal * maxH),
                         size = Size(barWidth, rfVal * maxH),
                         cornerRadius = CornerRadius(10f, 10f)
@@ -215,11 +215,11 @@ fun LinkDistributionChart(
         ) {
             val btWidth = size.width * btFrac
             if (btWidth > 0f) {
-                drawRect(color = RoyalBlue, size = Size(btWidth, size.height))
+                drawRect(color = GraphDark, size = Size(btWidth, size.height))
             }
             if (wifiFrac > 0f) {
                 drawRect(
-                    color = SteelBlue,
+                    color = GraphMid,
                     topLeft = Offset(btWidth, 0f),
                     size = Size(size.width - btWidth, size.height)
                 )
@@ -231,11 +231,11 @@ fun LinkDistributionChart(
         ) {
             LegendDot(
                 "Bluetooth: ${distribution.bluetoothCount} (${String.format(Locale.US, "%.1f%%", btFrac * 100f)})",
-                RoyalBlue
+                GraphDark
             )
             LegendDot(
                 "Wi-Fi Direct: ${distribution.wifiDirectCount} (${String.format(Locale.US, "%.1f%%", wifiFrac * 100f)})",
-                SteelBlue
+                GraphMid
             )
         }
     }
@@ -256,7 +256,7 @@ fun ExperimentHistoryTrendChart(
 
     val latencies = points.mapNotNull { it.avgLatencyMs }
     val maxLat = (latencies.maxOrNull() ?: 1.0).coerceAtLeast(1.0)
-    val lineColor = RoyalBlueSoft
+    val lineColor = GraphLight
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (latencies.isNotEmpty()) {
@@ -288,7 +288,7 @@ fun ExperimentHistoryTrendChart(
                         (idx.toFloat() / (points.size - 1)) * (size.width - 24f) + 12f
                     }
                     val y = size.height - ((lat / maxLat).toFloat() * (size.height - 24f)) - 12f
-                    drawCircle(color = SteelBlue, radius = 9f, center = Offset(x, y))
+                    drawCircle(color = GraphMid, radius = 9f, center = Offset(x, y))
                 }
             }
         }
@@ -376,7 +376,7 @@ fun ConfusionMatrixHeatmap(
                 row.forEachIndexed { cIdx, count ->
                     val intensity = (count.toFloat() / maxCount.toFloat()).coerceIn(0.12f, 1f)
                     val cellColor = if (rIdx == cIdx) {
-                        RoyalBlue.copy(alpha = intensity)
+                        GraphDark.copy(alpha = intensity)
                     } else {
                         StatusWarning.copy(alpha = intensity)
                     }

@@ -1,7 +1,14 @@
 package com.vaanilink.ai
 
 import android.os.Bundle
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.vaanilink.ai.ui.components.LaunchIntro
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.graphics.luminance
 import androidx.core.view.WindowCompat
@@ -20,6 +27,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var container: AppContainer
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        setTheme(R.style.Theme_VaaniLinkAI)
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
@@ -36,21 +44,28 @@ class MainActivity : ComponentActivity() {
             }
 
             VaaniLinkTheme(themeMode = themeMode) {
-                val lightBars = MaterialTheme.colorScheme.background.luminance() > .5f
+                var launching by remember { mutableStateOf(savedInstanceState == null) }
+                val lightBars = !launching && MaterialTheme.colorScheme.background.luminance() > .5f
                 SideEffect {
                     val bars = WindowCompat.getInsetsController(window, window.decorView)
                     bars.isAppearanceLightStatusBars = lightBars
                     bars.isAppearanceLightNavigationBars = lightBars
                 }
-                VaaniLinkNavHost(
-                    viewModelFactory = container.viewModelFactory,
-                    onRequestPermissions = { permissions ->
-                        permissionLauncher.launch(permissions.toTypedArray())
-                    },
-                    requiredPermissions = {
-                        container.settingsRepository.requiredRuntimePermissions()
+                Box {
+                    // Prepare Home underneath the intro so the first navigation frame never shows a blank window.
+                    Box(if (launching) Modifier.clearAndSetSemantics {} else Modifier) {
+                        VaaniLinkNavHost(
+                            viewModelFactory = container.viewModelFactory,
+                            onRequestPermissions = { permissions ->
+                                permissionLauncher.launch(permissions.toTypedArray())
+                            },
+                            requiredPermissions = {
+                                container.settingsRepository.requiredRuntimePermissions()
+                            }
+                        )
                     }
-                )
+                    if (launching) LaunchIntro { launching = false }
+                }
             }
         }
     }

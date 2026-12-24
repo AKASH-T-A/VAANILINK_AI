@@ -11,20 +11,16 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.*
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextAlign
@@ -43,7 +39,7 @@ private fun locationOn(context: Context) =
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun DiscoveryScreen(viewModel: DiscoveryViewModel, onRequestPermissions: () -> Unit) {
+fun DiscoveryScreen(viewModel: DiscoveryViewModel, onRequestPermissions: () -> Unit, onOpenChat: () -> Unit) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
@@ -91,11 +87,42 @@ fun DiscoveryScreen(viewModel: DiscoveryViewModel, onRequestPermissions: () -> U
         }
     }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp),
+    val radios = listOf(bt, wifi)
+    val connecting = radios.any { it.connectionState == TransportConnectionState.CONNECTING }
+    val list = rememberLazyListState()
+    // A peer may have been tapped far down the list. Bring the attempt and Cancel into view.
+    LaunchedEffect(connecting) {
+        if (connecting) list.scrollToItem(0)
+    }
+    LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { SectionHeader("Nearby devices") }
+        if (connecting) item(key = "connection-progress") {
+            ConnectionBackdrop(radios, onCancel = viewModel::disconnect)
+        }
+        for (radio in radios) {
+            if (radio.connectionState == TransportConnectionState.CONNECTED) item {
+                Box(Modifier.frostedPanel()) {
+                    Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(radio.connectedDeviceName ?: "Connected phone", style = MaterialTheme.typography.titleLarge)
+                        Text("Connected via " + radio.transport.displayName, style = MaterialTheme.typography.bodyMedium)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ActionButton(onClick = {
+                                viewModel.openChat(radio.recipient)
+                                onOpenChat()
+                            }) {
+                                Text("Open chat")
+                            }
+                            TextButton(onClick = { viewModel.disconnect(radio.transport) }) {
+                                Text("Disconnect")
+                            }
+                        }
+                    }
+                }
+            }
+        }
         item {
-            RadarPanel(state, canBt, canWifi) {
+            ScanPanel(state, canBt, canWifi) {
                 when {
                     state.scanning -> viewModel.stopScan()
                     canBt || canWifi -> viewModel.scan(canBt, canWifi)
@@ -136,18 +163,10 @@ fun DiscoveryScreen(viewModel: DiscoveryViewModel, onRequestPermissions: () -> U
                 TextButton(onClick = { launch(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) }) { Text("Location settings") }
             }
         }
-        for (radio in listOf(bt, wifi)) {
+        for (radio in radios) {
             val bluetooth = radio.transport == TransportType.BLUETOOTH_CLASSIC
-            if (radio.busy) item {
-                VaaniCard {
-                    Text(radio.transport.displayName, style = MaterialTheme.typography.titleMedium)
-                    Text(if (radio.connectionState == TransportConnectionState.CONNECTED)
-                        "Connected to " + (radio.connectedDeviceName ?: "nearby phone") else radio.statusMessage)
-                    OutlinedButton(onClick = { viewModel.disconnect(radio.transport) }) {
-                        Text(if (radio.connectionState == TransportConnectionState.CONNECTED) "Disconnect" else "Cancel")
-                    }
-                }
-            } else if (radio.hardwareAvailability == HardwareAvailability.SUPPORTED_DISABLED) item {
+            if (radio.busy) continue
+            if (radio.hardwareAvailability == HardwareAvailability.SUPPORTED_DISABLED) item {
                 OutlinedButton(onClick = {
                     launch(Intent(when {
                         bluetooth -> BluetoothAdapter.ACTION_REQUEST_ENABLE
@@ -171,7 +190,7 @@ fun DiscoveryScreen(viewModel: DiscoveryViewModel, onRequestPermissions: () -> U
                 } else launch(Intent(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE).apply {
                     putExtra(BluetoothAdapter.EXTRA_DISCOVERABLE_DURATION, 300)
                 })
-            }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).respondToPointer()) {
+            }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                 Icon(Icons.Rounded.Visibility, null)
                 Spacer(Modifier.width(8.dp))
                 Text("Make visible on Bluetooth")
@@ -179,7 +198,7 @@ fun DiscoveryScreen(viewModel: DiscoveryViewModel, onRequestPermissions: () -> U
         }
         if (state.results.isNotEmpty()) item {
             Text("Scan results", style = MaterialTheme.typography.titleLarge)
-            Text("Markers show discoveries, not distance or direction. A phone can appear on both connections.",
+            Text("A phone may appear under both Bluetooth and Wi-Fi Direct.",
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         items(state.results, key = { it.transport.name + it.address }) { device ->
@@ -194,7 +213,7 @@ fun DiscoveryScreen(viewModel: DiscoveryViewModel, onRequestPermissions: () -> U
                 }
             }
             if (savedOpen) items(saved, key = { "saved" + it.address }) { device ->
-                DeviceResult(device, bt, Modifier.animateItem()) { viewModel.connect(device) }
+                DeviceResult(device, bt, Modifier) { viewModel.connect(device) }
             }
         }
     }
@@ -202,64 +221,57 @@ fun DiscoveryScreen(viewModel: DiscoveryViewModel, onRequestPermissions: () -> U
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun RadarPanel(state: DiscoveryUiState, canBt: Boolean, canWifi: Boolean, action: () -> Unit) {
+private fun ScanPanel(state: DiscoveryUiState, canBt: Boolean, canWifi: Boolean, action: () -> Unit) {
     val needsAccess = listOf(state.bluetooth, state.wifiDirect).any {
         it.hardwareAvailability == HardwareAvailability.PERMISSION_REQUIRED
     }
     val scanning = state.scanning
     val count = state.results.size
-    Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xFF102643), Color(0xFF04070D))),
-        RoundedCornerShape(26.dp)).padding(horizontal = 14.dp, vertical = 12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally) {
-        DiscoveryRadar(state.results, scanning, state.session.number)
-        Crossfade(state.status, label = "Discovery status", modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
-            Text(it, color = Color.White, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-        }
-        val both = state.bluetooth.isDiscovering && state.wifiDirect.isDiscovering
-        val detail = when {
-            scanning && both -> "Searching for Bluetooth and Wi-Fi Direct devices..."
-            scanning && state.bluetooth.isDiscovering -> "Searching for Bluetooth devices..."
-            scanning -> "Searching for Wi-Fi Direct peers..."
-            count == 0 && state.status == "Device discovery completed" -> "No nearby devices found"
-            else -> null
-        }
-        detail?.let { Text(it, color = Color(0xFFBCD1DE), textAlign = TextAlign.Center,
-            style = MaterialTheme.typography.bodyMedium) }
-        Spacer(Modifier.height(8.dp))
-        AnimatedContent(count, label = "Live result count") {
-            Text(if (it == 1) "1 device found" else "$it devices found", color = Color.White,
-                style = MaterialTheme.typography.titleLarge)
-        }
-        FlowRow(Modifier.fillMaxWidth().padding(vertical = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
-            verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            for (radio in listOf(state.bluetooth, state.wifiDirect)) {
-                val bluetooth = radio.transport == TransportType.BLUETOOTH_CLASSIC
-                val tone = if (bluetooth) bluetoothMarker else wifiMarker
-                val name = if (bluetooth) "Bluetooth" else "Wi-Fi Direct"
-                val found = state.results.count { it.transport == radio.transport }
-                val summary = when {
-                    found > 0 -> if (bluetooth) "Bluetooth devices detected" else "Wi-Fi Direct peers detected"
-                    radio.busy -> radio.connectionState.label
-                    radio.isDiscovering -> "Searching"
-                    radio.ready -> if (if (bluetooth) canBt else canWifi) "Ready" else "Location off"
-                    else -> radio.hardwareAvailability.label
-                }
-                Row(verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.semantics(mergeDescendants = true) { stateDescription = summary }) {
-                    Icon(if (bluetooth) Icons.Rounded.Bluetooth else Icons.Rounded.Wifi, null,
-                        modifier = Modifier.size(20.dp), tint = tone)
-                    Spacer(Modifier.width(4.dp))
-                    Text(if (found > 0) "$summary ($found)" else "$name  $summary",
-                        color = tone, style = MaterialTheme.typography.labelLarge)
+    Column(Modifier.fillMaxWidth().frostedPanel(light = FrostLight.Corner).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(when {
+                    !scanning && state.session.number == 0 && count == 0 -> "Device discovery"
+                    count == 1 -> "1 device found"
+                    else -> "$count devices found"
+                },
+                    modifier = Modifier.arrive(key = count), style = MaterialTheme.typography.headlineSmall)
+                Text(when {
+                    !scanning && !canBt && !canWifi && needsAccess -> "Allow access to start searching."
+                    else -> state.status
+                }, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    style = MaterialTheme.typography.bodyLarge)
+                if (scanning) SearchWave()
+                if (count == 0 && state.status == "Device discovery completed") {
+                    Text("No nearby devices found")
                 }
             }
         }
+        for (radio in listOf(state.bluetooth, state.wifiDirect)) {
+            val bluetooth = radio.transport == TransportType.BLUETOOTH_CLASSIC
+            val found = state.results.count { it.transport == radio.transport }
+            val summary = when {
+                radio.busy -> radio.connectionState.label
+                radio.isDiscovering -> "Searching"
+                radio.hardwareAvailability == HardwareAvailability.PERMISSION_REQUIRED -> "Needs access"
+                found > 0 -> "$found found"
+                radio.ready -> if (if (bluetooth) canBt else canWifi) "Ready" else "Location off"
+                else -> radio.hardwareAvailability.label
+            }
+            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).semantics(mergeDescendants = true) {},
+                verticalAlignment = Alignment.CenterVertically) {
+                Icon(if (bluetooth) Icons.Rounded.Bluetooth else Icons.Rounded.Wifi, null)
+                Spacer(Modifier.width(12.dp))
+                Text(if (bluetooth) "Bluetooth" else "Wi-Fi Direct", Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleMedium)
+                Text(summary, Modifier.weight(.85f), textAlign = TextAlign.End,
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            HorizontalDivider()
+        }
         if (scanning || canBt || canWifi || needsAccess) {
-            Button(onClick = action, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).respondToPointer(),
-                colors = ButtonDefaults.buttonColors(containerColor = if (scanning) Color(0xFFBCD7FF) else Color.White,
-                    contentColor = Color(0xFF081C36)), shape = RoundedCornerShape(16.dp)) {
-                Icon(if (scanning) Icons.Rounded.Stop else Icons.Rounded.Radar, null)
+            ActionButton(onClick = action, modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp)) {
+                Icon(if (scanning) Icons.Rounded.Stop else Icons.Rounded.Search, null)
                 Spacer(Modifier.width(8.dp))
                 Text(when {
                     scanning -> "Stop Scanning"
@@ -287,7 +299,7 @@ private fun DeviceResult(device: DiscoveredDevice, radio: TransportEndpointState
             }
         }
         if (!radio.busy && radio.ready) {
-            FilledTonalButton(onClick = connect, modifier = Modifier.heightIn(min = 48.dp).respondToPointer()) {
+            FilledTonalButton(onClick = connect, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text(if (bt && !device.isPairedOrSaved) "Pair & Connect" else "Connect")
             }
         }

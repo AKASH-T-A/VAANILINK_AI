@@ -42,12 +42,12 @@ import com.vaanilink.ai.ui.components.SectionHeader
 import com.vaanilink.ai.ui.components.StatusBadge
 import com.vaanilink.ai.ui.components.UnavailableStateBanner
 import com.vaanilink.ai.ui.components.VaaniCard
-import com.vaanilink.ai.ui.theme.NavyPrimary
-import com.vaanilink.ai.ui.theme.RoyalBlue
-import com.vaanilink.ai.ui.theme.RoyalBlueSoft
+import com.vaanilink.ai.ui.theme.GraphInk
+import com.vaanilink.ai.ui.theme.GraphDark
+import com.vaanilink.ai.ui.theme.GraphLight
 import com.vaanilink.ai.ui.theme.StatusSuccess
 import com.vaanilink.ai.ui.theme.StatusWarning
-import com.vaanilink.ai.ui.theme.SteelBlue
+import com.vaanilink.ai.ui.theme.GraphMid
 import com.vaanilink.ai.ui.viewmodel.MlAnalyticsViewModel
 import java.util.Locale
 
@@ -64,7 +64,7 @@ fun MlAnalyticsScreen(
     val rfEval = dashboard.modelEvaluations.firstOrNull {
         it.modelName.contains("Random Forest", ignoreCase = true)
     }
-    val strategyColors = listOf(RoyalBlue, SteelBlue, RoyalBlueSoft, NavyPrimary, StatusSuccess)
+    val strategyColors = listOf(GraphDark, GraphMid, GraphLight, GraphInk, StatusSuccess)
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),

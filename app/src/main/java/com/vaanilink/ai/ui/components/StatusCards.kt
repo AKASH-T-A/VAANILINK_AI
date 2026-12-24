@@ -1,9 +1,5 @@
 package com.vaanilink.ai.ui.components
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.animateContentSize
-import androidx.compose.runtime.getValue
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,18 +16,16 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -46,21 +40,11 @@ fun VaaniCard(
     containerColor: Color = MaterialTheme.colorScheme.surface,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    Card(
-        modifier = modifier.fillMaxWidth().respondToPointer(card = true),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = containerColor.compositeOver(MaterialTheme.colorScheme.surface).copy(alpha = .92f),
-            contentColor = MaterialTheme.colorScheme.onSurface
-        ),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            content = content
-        )
-    }
+    Column(
+        modifier = modifier.fillMaxWidth().frostedPanel(RoundedCornerShape(20.dp))
+            .background(containerColor.copy(alpha = containerColor.alpha * .22f)).padding(16.dp),
+        content = content
+    )
 }
 
 @Composable
@@ -69,9 +53,9 @@ fun StatusBadge(
     color: Color,
     modifier: Modifier = Modifier
 ) {
-    val tone by animateColorAsState(color, label = "Connection indicator")
+    val tone = color
     Surface(
-        modifier = modifier.animateContentSize(),
+        modifier = modifier,
         shape = RoundedCornerShape(50),
         color = tone.copy(alpha = 0.13f)
     ) {
@@ -112,7 +96,7 @@ fun SectionHeader(
     modifier: Modifier = Modifier,
     subtitle: String? = null
 ) {
-    Column(modifier = modifier.fillMaxWidth().reveal()) {
+    Column(modifier = modifier.fillMaxWidth()) {
         Text(
             text = title,
             style = MaterialTheme.typography.headlineMedium,

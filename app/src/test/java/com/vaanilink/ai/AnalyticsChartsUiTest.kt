@@ -16,9 +16,9 @@ import com.vaanilink.ai.ui.components.ExperimentHistoryTrendChart
 import com.vaanilink.ai.ui.components.HorizontalComparisonBarChart
 import com.vaanilink.ai.ui.components.LinkDistributionChart
 import com.vaanilink.ai.ui.components.ModelPerformanceComparisonChart
-import com.vaanilink.ai.ui.theme.RoyalBlue
+import com.vaanilink.ai.ui.theme.GraphDark
 import com.vaanilink.ai.ui.theme.VaaniLinkTheme
-import com.vaanilink.ai.ui.theme.SteelBlue
+import com.vaanilink.ai.ui.theme.GraphMid
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -62,8 +62,8 @@ class AnalyticsChartsUiTest {
                 ) {
                     HorizontalComparisonBarChart(
                         entries = listOf(
-                            ChartBarEntry("Fixed Bluetooth", 100.0, "100.0%", RoyalBlue),
-                            ChartBarEntry("Fixed Wi-Fi Direct", 92.0, "92.0%", SteelBlue)
+                            ChartBarEntry("Fixed Bluetooth", 100.0, "100.0%", GraphDark),
+                            ChartBarEntry("Fixed Wi-Fi Direct", 92.0, "92.0%", GraphMid)
                         ),
                         fixedMaxValue = 100.0,
                         emptyMessage = "Empty"

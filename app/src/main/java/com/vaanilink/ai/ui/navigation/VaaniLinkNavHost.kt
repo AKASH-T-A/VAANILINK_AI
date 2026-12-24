@@ -1,14 +1,15 @@
 package com.vaanilink.ai.ui.navigation
 
-import com.vaanilink.ai.ui.components.AmbientBackground
 import androidx.compose.animation.*
-import androidx.compose.animation.core.*
-import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.Role
+import com.vaanilink.ai.ui.components.frostedPanel
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.Icons
@@ -17,8 +18,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -28,7 +27,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
@@ -46,7 +44,6 @@ import com.vaanilink.ai.ui.screens.MessagingScreen
 import com.vaanilink.ai.ui.screens.MlAnalyticsScreen
 import com.vaanilink.ai.ui.screens.NetworkMonitoringScreen
 import com.vaanilink.ai.ui.screens.SettingsScreen
-import com.vaanilink.ai.ui.screens.SplashScreen
 import com.vaanilink.ai.ui.viewmodel.AdaptiveLinkViewModel
 import com.vaanilink.ai.ui.viewmodel.DashboardViewModel
 import com.vaanilink.ai.ui.viewmodel.DiscoveryViewModel
@@ -65,14 +62,15 @@ fun VaaniLinkNavHost(
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
-    val currentRoute = backStackEntry?.destination?.route ?: Screen.Splash.route
-    val showChrome = currentRoute != Screen.Splash.route
+    val currentRoute = backStackEntry?.destination?.route ?: Screen.Dashboard.route
     val isPrimaryTab = Screen.primaryTabs.any { it.route == currentRoute }
     val currentScreen = Screen.allScreens.firstOrNull { it.route == currentRoute }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        contentColor = MaterialTheme.colorScheme.onBackground,
         topBar = {
-            if (showChrome && !isPrimaryTab) {
+            if (!isPrimaryTab) {
                 TopAppBar(
                     title = { Text(currentScreen?.title ?: "VaaniLink AI") },
                     navigationIcon = {
@@ -90,78 +88,50 @@ fun VaaniLinkNavHost(
             }
         },
         bottomBar = {
-            if (showChrome) {
-                val dock = RoundedCornerShape(26.dp)
-                NavigationBar(
-                    modifier = Modifier.navigationBarsPadding().padding(horizontal = 12.dp, vertical = 6.dp)
-                        .clip(dock).border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = .65f), dock),
-                    windowInsets = WindowInsets(0, 0, 0, 0),
-                    tonalElevation = 0.dp,
-                    containerColor = MaterialTheme.colorScheme.surface
-                ) {
+            Column(Modifier.navigationBarsPadding().padding(horizontal = 14.dp, vertical = 6.dp)
+                .frostedPanel(RoundedCornerShape(28.dp)).padding(6.dp)) {
+                Row(Modifier.fillMaxWidth()) {
                     Screen.primaryTabs.forEach { tab ->
                         val selected = currentRoute == tab.route
-                        val emphasis = animateFloatAsState(
-                            if (selected) 1.12f else 1f, tween(180), label = "Selected tab"
-                        )
-                        NavigationBarItem(
-                            colors = NavigationBarItemDefaults.colors(
-                                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                                selectedIconColor = MaterialTheme.colorScheme.primary,
-                                selectedTextColor = MaterialTheme.colorScheme.primary
-                            ),
-                            selected = selected,
-                            onClick = {
-                                if (tab == Screen.Dashboard) {
-                                    // Restoring the start destination can also restore its last child.
-                                    navController.popBackStack(Screen.Dashboard.route, inclusive = false, saveState = true)
-                                } else if (!selected) navController.navigate(tab.route) {
-                                    popUpTo(navController.graph.findStartDestination().id) {
-                                        saveState = true
-                                    }
+                        val emphasis = animateFloatAsState(if (selected) 1f else 0f, tween(210), label = "Active tab")
+                        val ink by animateColorAsState(
+                            if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                            tween(180), label = "Tab color")
+                        Column(Modifier.weight(1f).clip(RoundedCornerShape(22.dp))
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = emphasis.value))
+                            .selectable(selected, role = Role.Tab, onClick = {
+                            if (tab == Screen.Dashboard) {
+                                navController.popBackStack(Screen.Dashboard.route, inclusive = false, saveState = true)
+                            } else if (!selected) {
+                                navController.navigate(tab.route) {
+                                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
                                     launchSingleTop = true
                                     restoreState = true
                                 }
-                            },
-                            icon = {
-                                tab.icon?.let { Icon(it, contentDescription = null, modifier = Modifier.graphicsLayer {
-                                    scaleX = emphasis.value
-                                    scaleY = emphasis.value
-                                }) }
-                            },
-                            label = {
-                                BasicText(
-                                    text = if (tab == Screen.Messaging) "Chats" else tab.title,
-                                    maxLines = 1,
-                                    style = MaterialTheme.typography.labelMedium.copy(color = LocalContentColor.current),
-                                    autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 12.sp, stepSize = .5.sp)
-                                )
                             }
-                        )
+                        }).padding(bottom = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Spacer(Modifier.height(10.dp))
+                            Icon(requireNotNull(tab.icon), null, tint = ink, modifier = Modifier.graphicsLayer {
+                                scaleX = 1f + .10f * emphasis.value
+                                scaleY = scaleX
+                                translationY = -2.dp.toPx() * emphasis.value
+                            })
+                            Spacer(Modifier.height(4.dp))
+                            BasicText(if (tab == Screen.Messaging) "Chats" else tab.title,
+                                style = MaterialTheme.typography.labelMedium.copy(color = ink), maxLines = 1,
+                                autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 12.sp, stepSize = .5.sp))
+                        }
                     }
                 }
             }
         }
     ) { innerPadding ->
-        AmbientBackground(currentRoute, Modifier.padding(innerPadding)) {
-            NavHost(
-                navController = navController,
-                startDestination = Screen.Dashboard.route,
-                enterTransition = { fadeIn(tween(210)) + slideInHorizontally(tween(240)) { it / 12 } },
-                exitTransition = { fadeOut(tween(120)) },
-                popEnterTransition = { fadeIn(tween(210)) + slideInHorizontally(tween(240)) { -it / 12 } },
-                popExitTransition = { fadeOut(tween(120)) },
-                modifier = Modifier
-            ) {
-                composable(Screen.Splash.route) {
-                    SplashScreen(
-                        onFinished = {
-                            navController.navigate(Screen.Dashboard.route) {
-                                popUpTo(Screen.Splash.route) { inclusive = true }
-                            }
-                        }
-                    )
-                }
+        Box(Modifier.padding(innerPadding)) {
+            NavHost(navController = navController, startDestination = Screen.Dashboard.route,
+                enterTransition = { fadeIn(tween(200)) + slideInVertically(tween(245)) { it / 24 } },
+                exitTransition = { fadeOut(tween(115)) },
+                popEnterTransition = { fadeIn(tween(170)) },
+                popExitTransition = { fadeOut(tween(145)) + slideOutVertically(tween(160)) { it / 28 } }) {
                 composable(Screen.Dashboard.route) {
                     val vm: DashboardViewModel = viewModel(factory = viewModelFactory)
                     DashboardScreen(
@@ -177,6 +147,12 @@ fun VaaniLinkNavHost(
                     val vm: DiscoveryViewModel = viewModel(factory = viewModelFactory)
                     DiscoveryScreen(
                         viewModel = vm,
+                        onOpenChat = {
+                            navController.navigate(Screen.Messaging.route) {
+                                popUpTo(Screen.Dashboard.route)
+                                launchSingleTop = true
+                            }
+                        },
                         onRequestPermissions = { onRequestPermissions(requiredPermissions()) }
                     )
                 }

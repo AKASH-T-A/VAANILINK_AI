@@ -21,11 +21,17 @@ val VaaniTypography = Typography(
         lineHeight = 33.sp,
         letterSpacing = (-0.25).sp
     ),
+    headlineSmall = TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.Bold,
+        fontSize = 23.sp,
+        lineHeight = 30.sp
+    ),
     titleLarge = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 21.sp,
-        lineHeight = 26.sp
+        fontSize = 22.sp,
+        lineHeight = 29.sp
     ),
     titleMedium = TextStyle(
         fontFamily = FontFamily.SansSerif,

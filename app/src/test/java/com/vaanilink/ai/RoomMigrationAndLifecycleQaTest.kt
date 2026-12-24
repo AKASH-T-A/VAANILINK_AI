@@ -330,13 +330,13 @@ class RoomMigrationAndLifecycleQaTest {
     }
 
     @Test
-    fun screenRoutesContainNoNullEntriesWhenInitializedFromSplash() {
-        val splashRoute = com.vaanilink.ai.ui.navigation.Screen.Splash.route
-        assertEquals("splash", splashRoute)
+    fun screenRoutesContainNoNullEntriesWhenInitializedFromDashboard() {
+        val dashboardRoute = com.vaanilink.ai.ui.navigation.Screen.Dashboard.route
+        assertEquals("dashboard", dashboardRoute)
         val primaryRoutes = com.vaanilink.ai.ui.navigation.Screen.primaryTabs.map { it.route }
         val allRoutes = com.vaanilink.ai.ui.navigation.Screen.allScreens.map { it.route }
         assertEquals(listOf("dashboard", "messaging", "discovery", "settings"), primaryRoutes)
-        assertEquals(9, allRoutes.size)
+        assertEquals(8, allRoutes.distinct().size)
         assertTrue(allRoutes.containsAll(primaryRoutes))
     }
 }
