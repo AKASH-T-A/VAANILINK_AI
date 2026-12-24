@@ -1,5 +1,14 @@
 package com.vaanilink.ai.ui.screens
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.Surface
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.TextButton
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -86,11 +95,24 @@ fun SettingsScreen(
                 Spacer(modifier = Modifier.height(10.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ThemeMode.entries.forEach { mode ->
-                        FilterChip(
-                            selected = state.themeMode == mode,
-                            onClick = { viewModel.setThemeMode(mode) },
-                            label = { Text(mode.label) }
-                        )
+                        val selected = state.themeMode == mode
+                        val tone by animateColorAsState(if (selected) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.surfaceVariant, label = "Appearance choice")
+                        Surface(selected = selected, onClick = { viewModel.setThemeMode(mode) },
+                            shape = MaterialTheme.shapes.medium, color = tone,
+                            contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(vertical = 4.dp)) {
+                            Row(Modifier.heightIn(min = 52.dp).padding(horizontal = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically) {
+                                Icon(when (mode) {
+                                    ThemeMode.LIGHT -> Icons.Rounded.LightMode
+                                    ThemeMode.DARK -> Icons.Rounded.DarkMode
+                                    ThemeMode.SYSTEM -> Icons.Rounded.BrightnessAuto
+                                }, null, Modifier.size(20.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(mode.label.substringBefore(" "), style = MaterialTheme.typography.labelLarge)
+                            }
+                        }
                     }
                 }
             }
@@ -138,7 +160,7 @@ fun SettingsScreen(
                 }
                 Spacer(modifier = Modifier.height(12.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
+                    if (state.permissions.any { !it.isGranted }) Button(
                         onClick = { onRequestPermissions(state.requiredRuntimePermissions) }
                     ) {
                         Icon(
@@ -157,7 +179,7 @@ fun SettingsScreen(
                         }
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Warning,
+                            imageVector = Icons.Rounded.Settings,
                             contentDescription = null
                         )
                         Text(" App Settings")
@@ -180,8 +202,12 @@ fun SettingsScreen(
                 Text("Advanced tools", style = MaterialTheme.typography.titleMedium)
                 Text("Connection preferences and diagnostics", style = MaterialTheme.typography.bodyMedium)
                 listOf(Screen.AdaptiveLink, Screen.NetworkMonitoring, Screen.MlAnalytics, Screen.ExperimentMode).forEach { screen ->
-                    OutlinedButton(onClick = { onNavigate(screen.route) }, modifier = Modifier.fillMaxWidth()) {
-                        Text(screen.title)
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                    TextButton(onClick = { onNavigate(screen.route) }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                        screen.icon?.let { Icon(it, null) }
+                        Spacer(Modifier.width(12.dp))
+                        Text(screen.title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                        Icon(Icons.Rounded.ChevronRight, null)
                     }
                 }
             }
@@ -198,14 +224,13 @@ fun SettingsScreen(
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary
                     )
-                    Text("Application Information", style = MaterialTheme.typography.titleMedium)
+                    Text("About VaaniLink AI", style = MaterialTheme.typography.titleMedium)
                 }
                 Spacer(modifier = Modifier.height(10.dp))
-                Text("Name: VaaniLink AI", style = MaterialTheme.typography.bodyMedium)
                 Text("Messages travel directly between nearby connected phones.", style = MaterialTheme.typography.bodyMedium)
-                Text("Version: ${state.appVersion}", style = MaterialTheme.typography.bodyMedium)
+                Text("Version ${state.appVersion}", style = MaterialTheme.typography.bodyMedium)
                 Text("Delivered means the other phone acknowledged the message. It does not mean the person has read it.", style = MaterialTheme.typography.bodyMedium)
-                Text("Minimum SDK: Android 8.0 (API 26)", style = MaterialTheme.typography.bodyMedium)
+                Text("Requires Android 8.0 or later", style = MaterialTheme.typography.bodyMedium)
             }
         }
     }

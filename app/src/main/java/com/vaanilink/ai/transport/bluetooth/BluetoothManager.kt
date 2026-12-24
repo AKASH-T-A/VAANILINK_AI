@@ -65,6 +65,10 @@ class BluetoothManager(
             }
             _state.update { it.copy(statusMessage = msg) }
         },
+        onPairingFailed = { reason ->
+            _state.update { it.copy(connectionState = TransportConnectionState.ERROR, statusMessage = reason) }
+            scope.launch { _events.emit(TransportEvent.ErrorOccurred(transportType, reason)) }
+        },
         onPairingStatus = { status ->
             _state.update {
                 it.copy(
@@ -259,7 +263,8 @@ class BluetoothManager(
                 HardwareAvailability.SUPPORTED_DISABLED ->
                     "Bluetooth is disabled. Enable Bluetooth to scan and accept connections."
                 HardwareAvailability.SUPPORTED_ENABLED ->
-                    if (nextConnection == TransportConnectionState.CONNECTED) {
+                    if (nextConnection == TransportConnectionState.CONNECTED ||
+                        nextConnection == TransportConnectionState.CONNECTING) {
                         current.statusMessage
                     } else {
                         "Bluetooth Classic ready. Listening for incoming RFCOMM connections."

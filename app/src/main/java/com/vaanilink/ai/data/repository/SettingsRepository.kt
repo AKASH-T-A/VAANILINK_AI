@@ -42,13 +42,11 @@ class SettingsRepository(private val context: Context) {
             perms += Manifest.permission.BLUETOOTH_SCAN
             perms += Manifest.permission.BLUETOOTH_CONNECT
             perms += Manifest.permission.BLUETOOTH_ADVERTISE
-        } else {
-            perms += Manifest.permission.ACCESS_FINE_LOCATION
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             perms += Manifest.permission.NEARBY_WIFI_DEVICES
-        }
-        if (!perms.contains(Manifest.permission.ACCESS_FINE_LOCATION)) {
+        } else {
+            perms += Manifest.permission.ACCESS_COARSE_LOCATION
             perms += Manifest.permission.ACCESS_FINE_LOCATION
         }
         return perms.distinct()
@@ -80,7 +78,7 @@ class SettingsRepository(private val context: Context) {
                 "Find nearby phones using Wi-Fi Direct."
             )
         }
-        items += statusItem(
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) items += statusItem(
             "Nearby discovery access",
             Manifest.permission.ACCESS_FINE_LOCATION,
             "Android may require location access to find nearby devices."

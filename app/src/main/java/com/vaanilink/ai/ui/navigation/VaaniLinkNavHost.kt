@@ -1,5 +1,9 @@
 package com.vaanilink.ai.ui.navigation
 
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -16,7 +20,10 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -82,7 +89,15 @@ fun VaaniLinkNavHost(
                 ) {
                     Screen.primaryTabs.forEach { tab ->
                         val selected = currentRoute == tab.route
+                        val emphasis = animateFloatAsState(
+                            if (selected) 1.12f else 1f, tween(180), label = "Selected tab"
+                        )
                         NavigationBarItem(
+                            colors = NavigationBarItemDefaults.colors(
+                                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                selectedIconColor = MaterialTheme.colorScheme.primary,
+                                selectedTextColor = MaterialTheme.colorScheme.primary
+                            ),
                             selected = selected,
                             onClick = {
                                 navController.navigate(tab.route) {
@@ -94,13 +109,17 @@ fun VaaniLinkNavHost(
                                 }
                             },
                             icon = {
-                                tab.icon?.let { Icon(it, contentDescription = tab.title) }
+                                tab.icon?.let { Icon(it, contentDescription = null, modifier = Modifier.graphicsLayer {
+                                    scaleX = emphasis.value
+                                    scaleY = emphasis.value
+                                }) }
                             },
                             label = {
-                                Text(
+                                BasicText(
                                     text = if (tab == Screen.Messaging) "Chats" else tab.title,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
+                                    maxLines = 1,
+                                    style = MaterialTheme.typography.labelMedium.copy(color = LocalContentColor.current),
+                                    autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 12.sp, stepSize = .5.sp)
                                 )
                             }
                         )
@@ -112,6 +131,10 @@ fun VaaniLinkNavHost(
         NavHost(
             navController = navController,
             startDestination = Screen.Dashboard.route,
+            enterTransition = { fadeIn(tween(210)) + slideInHorizontally(tween(240)) { it / 12 } },
+            exitTransition = { fadeOut(tween(120)) },
+            popEnterTransition = { fadeIn(tween(210)) + slideInHorizontally(tween(240)) { -it / 12 } },
+            popExitTransition = { fadeOut(tween(120)) },
             modifier = Modifier.padding(innerPadding)
         ) {
             composable(Screen.Splash.route) {

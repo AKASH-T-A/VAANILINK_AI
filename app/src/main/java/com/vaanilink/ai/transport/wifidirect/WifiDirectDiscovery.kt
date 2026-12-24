@@ -69,28 +69,10 @@ class WifiDirectDiscovery(
                     )
                     _isDiscovering.value =
                         discoveryState == WifiP2pManager.WIFI_P2P_DISCOVERY_STARTED
+                    if (_isDiscovering.value) refreshPeers()
                 }
                 WifiP2pManager.WIFI_P2P_PEERS_CHANGED_ACTION -> {
-                    if (manager != null && channel != null && hasDiscoveryPermission()) {
-                        try {
-                            manager.requestPeers(channel) { peerList ->
-                                val list = peerList.deviceList.map { device ->
-                                    device.toDomainModel()
-                                }
-                                if (list.isNotEmpty()) {
-                                    discoveryStartedAtMs?.let { startedAt ->
-                                        _lastDiscoveryTimeMs.value =
-                                            (SystemClock.elapsedRealtime() - startedAt)
-                                                .coerceAtLeast(1L)
-                                        discoveryStartedAtMs = null
-                                    }
-                                }
-                                _peers.value = list
-                            }
-                        } catch (se: SecurityException) {
-                            onError("Wi-Fi Direct peer permission denied: ${se.message}")
-                        }
-                    }
+                    refreshPeers()
                 }
                 WifiP2pManager.WIFI_P2P_CONNECTION_CHANGED_ACTION -> {
                     if (manager != null && channel != null) {
@@ -113,9 +95,6 @@ class WifiDirectDiscovery(
                                         val name = remotePeer?.deviceName?.takeIf { it.isNotBlank() }
                                         val addr = remotePeer?.deviceAddress
                                         onGroupPeerResolved(name, addr)
-                                        if (addr != null) {
-                                            markConnectedDevice(addr, connected = true)
-                                        }
                                     }
                                 }
                             }
@@ -136,6 +115,32 @@ class WifiDirectDiscovery(
                     }
                     onThisDeviceUpdated(thisDevice)
                 }
+            }
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun refreshPeers() {
+        val manager = managerProvider()
+        val channel = channelProvider()
+        if (manager != null && channel != null && hasDiscoveryPermission()) {
+            try {
+                manager.requestPeers(channel) { peerList ->
+                    val list = peerList.deviceList.map { device ->
+                        device.toDomainModel()
+                    }
+                    if (list.isNotEmpty()) {
+                        discoveryStartedAtMs?.let { startedAt ->
+                            _lastDiscoveryTimeMs.value =
+                                (SystemClock.elapsedRealtime() - startedAt)
+                                    .coerceAtLeast(1L)
+                            discoveryStartedAtMs = null
+                        }
+                    }
+                    _peers.value = list
+                }
+            } catch (se: SecurityException) {
+                onError("Wi-Fi Direct peer permission denied: ${se.message}")
             }
         }
     }
@@ -184,13 +189,14 @@ class WifiDirectDiscovery(
                 channel,
                 object : WifiP2pManager.ActionListener {
                     override fun onSuccess() {
-                        // Peers arrive asynchronously via WIFI_P2P_PEERS_CHANGED_ACTION
+                        refreshPeers()
                     }
 
                     override fun onFailure(reasonCode: Int) {
                         _isDiscovering.value = false
                         discoveryStartedAtMs = null
-                        onError("Wi-Fi Direct peer discovery failed (${reasonLabel(reasonCode)}).")
+                        onError("Wi-Fi Direct scan failed (${reasonLabel(reasonCode)}). " +
+                            "Turn off Mobile Hotspot, keep Wi-Fi and Location on, then scan on both phones.")
                     }
                 }
             )
@@ -204,6 +210,7 @@ class WifiDirectDiscovery(
     }
 
     fun stopDiscovery() {
+        if (!_isDiscovering.value) return
         val manager = managerProvider()
         val channel = channelProvider()
         _isDiscovering.value = false
@@ -216,24 +223,6 @@ class WifiDirectDiscovery(
 
     fun clearPeers() {
         _peers.value = emptyList()
-    }
-
-    fun markConnectedDevice(address: String?, connected: Boolean) {
-        _peers.value = _peers.value.map { peer ->
-            if (address != null && peer.address == address) {
-                peer.copy(
-                    isConnected = connected,
-                    statusLabel = if (connected) "Connected" else "Available"
-                )
-            } else if (connected) {
-                peer.copy(
-                    isConnected = false,
-                    statusLabel = "Available"
-                )
-            } else {
-                peer
-            }
-        }
     }
 
     fun hasDiscoveryPermission(): Boolean {
@@ -252,7 +241,7 @@ class WifiDirectDiscovery(
 
     private fun WifiP2pDevice.toDomainModel(): DiscoveredDevice {
         val statusText = when (status) {
-            WifiP2pDevice.CONNECTED -> "Connected"
+            WifiP2pDevice.CONNECTED -> "Wi-Fi group joined"
             WifiP2pDevice.INVITED -> "Invited"
             WifiP2pDevice.FAILED -> "Failed"
             WifiP2pDevice.AVAILABLE -> "Available"
@@ -266,7 +255,7 @@ class WifiDirectDiscovery(
             transport = TransportType.WIFI_DIRECT,
             isLiveNearby = true,
             deviceCategory = "Wi-Fi P2P Peer",
-            isConnected = status == WifiP2pDevice.CONNECTED,
+            isConnected = false,
             isGroupOwner = isGroupOwner,
             statusLabel = statusText
         )

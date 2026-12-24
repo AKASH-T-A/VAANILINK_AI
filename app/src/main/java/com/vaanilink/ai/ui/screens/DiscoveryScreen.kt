@@ -1,5 +1,13 @@
 package com.vaanilink.ai.ui.screens
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.ui.graphics.graphicsLayer
 import android.bluetooth.BluetoothAdapter
 import android.content.Context
 import android.content.Intent
@@ -25,7 +33,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Visibility
@@ -134,7 +141,7 @@ fun DiscoveryScreen(
             ) {
                 SectionHeader(
                     title = "Nearby devices",
-                    subtitle = "Connect using Bluetooth or Wi-Fi Direct",
+                    subtitle = "Connect from one phone and accept on the other.",
                     modifier = Modifier.weight(1f)
                 )
                 IconButton(
@@ -171,7 +178,7 @@ fun DiscoveryScreen(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "Android requires system Location ON for Wi-Fi Direct and nearby Bluetooth scanning.",
+                                text = "Turn on Location to find Wi-Fi Direct devices. Older phones also need it for Bluetooth scans.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -184,26 +191,6 @@ fun DiscoveryScreen(
                             Text("Enable")
                         }
                     }
-                }
-            }
-        }
-
-        item {
-            VaaniCard(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)) {
-                Row(
-                    verticalAlignment = Alignment.Top,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Info,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                    Text(
-                        text = "Open VaaniLink AI on both phones and keep them nearby. Headphones and speakers cannot receive messages.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
                 }
             }
         }
@@ -254,23 +241,15 @@ fun DiscoveryScreen(
                     }
                     settingsResultLauncher.launch(intent)
                 },
-                secondaryActionLabel = "Discoverable"
+                secondaryActionLabel = "Make visible"
             )
         }
 
-        if (liveBtDevices.isEmpty() && !isBtBusy && state.bluetooth.hardwareAvailability == HardwareAvailability.SUPPORTED_ENABLED) {
+        if (liveBtDevices.isEmpty() && !isBtBusy && state.bluetooth.isDiscovering) {
             item {
                 UnavailableStateBanner(
-                    title = if (state.bluetooth.isDiscovering) {
-                        "Searching for nearby phones..."
-                    } else {
-                        "No nearby Bluetooth devices found"
-                    },
-                    description = if (state.bluetooth.isDiscovering) {
-                        "Ensure the target smartphone has Bluetooth ON and Discoverable enabled."
-                    } else {
-                        "Keep both phones nearby and try searching again."
-                    },
+                    title = "Searching for nearby phones...",
+                    description = "Keep the other phone visible.",
                     icon = Icons.Rounded.Bluetooth
                 )
             }
@@ -280,6 +259,7 @@ fun DiscoveryScreen(
                 key = { "bt_live_${it.id}" }
             ) { device ->
                 DiscoveredDeviceCard(
+                    modifier = Modifier.animateItem(),
                     device = device,
                     isConnecting = state.bluetooth.connectionState == TransportConnectionState.CONNECTING,
                     isOtherDeviceLocked = isBtBusy && !device.isConnected,
@@ -296,7 +276,12 @@ fun DiscoveryScreen(
 
         if (savedOnlyBtDevices.isNotEmpty()) {
             item {
+                val angle = animateFloatAsState(if (showSavedBtDevices) 180f else 0f, label = "Paired phones")
                 FilterChip(
+                    modifier = Modifier.heightIn(min = 48.dp),
+                    leadingIcon = {
+                        Icon(Icons.Rounded.ExpandMore, null, Modifier.graphicsLayer { rotationZ = angle.value })
+                    },
                     selected = showSavedBtDevices,
                     onClick = { showSavedBtDevices = !showSavedBtDevices },
                     label = {
@@ -316,6 +301,7 @@ fun DiscoveryScreen(
                     key = { "bt_saved_${it.id}" }
                 ) { device ->
                     DiscoveredDeviceCard(
+                        modifier = Modifier.animateItem(),
                         device = device,
                         isConnecting = state.bluetooth.connectionState == TransportConnectionState.CONNECTING,
                         isOtherDeviceLocked = isBtBusy && !device.isConnected,
@@ -349,11 +335,11 @@ fun DiscoveryScreen(
             )
         }
 
-        if (state.wifiDirect.discoveredDevices.isEmpty() && !isWifiBusy && state.wifiDirect.hardwareAvailability == HardwareAvailability.SUPPORTED_ENABLED) {
+        if (state.wifiDirect.discoveredDevices.isEmpty() && !isWifiBusy && state.wifiDirect.isDiscovering) {
             item {
                 UnavailableStateBanner(
-                    title = if (state.wifiDirect.isDiscovering) "Searching nearby..." else "No Wi-Fi Direct devices found",
-                    description = "Turn on Wi-Fi on both phones, then search again.",
+                    title = "Searching nearby...",
+                    description = "Keep both screens open while searching. Accept the invitation on the other phone.",
                     icon = Icons.Rounded.Wifi
                 )
             }
@@ -363,6 +349,7 @@ fun DiscoveryScreen(
                 key = { "wifi_${it.id}" }
             ) { device ->
                 DiscoveredDeviceCard(
+                    modifier = Modifier.animateItem(),
                     device = device,
                     isConnecting = state.wifiDirect.connectionState == TransportConnectionState.CONNECTING,
                     isOtherDeviceLocked = isWifiBusy && !device.isConnected,
@@ -389,40 +376,36 @@ private fun TransportSectionHeader(
     onSecondaryAction: (() -> Unit)? = null,
     secondaryActionLabel: String? = null
 ) {
-    VaaniCard {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary
-                )
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface
+    VaaniCard(Modifier.animateContentSize()) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.size(48.dp).background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(16.dp)),
+                contentAlignment = Alignment.Center) {
+                Icon(icon, null, tint = MaterialTheme.colorScheme.primary)
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(title, style = MaterialTheme.typography.titleLarge)
+                StatusBadge(
+                    label = if (endpointState.connectionState == TransportConnectionState.UNAVAILABLE)
+                        endpointState.hardwareAvailability.label else endpointState.connectionState.label,
+                    color = statusColorFor(endpointState.connectionState)
                 )
             }
-            StatusBadge(
-                label = endpointState.connectionState.label,
-                color = statusColorFor(endpointState.connectionState)
+        }
+        Spacer(Modifier.height(14.dp))
+        val busy = endpointState.connectionState == TransportConnectionState.CONNECTING ||
+            endpointState.connectionState == TransportConnectionState.CONNECTED
+        if (endpointState.hardwareAvailability == HardwareAvailability.SUPPORTED_ENABLED) {
+            Text(
+                text = when {
+                    endpointState.connectionState == TransportConnectionState.CONNECTED ->
+                        "Connected to " + (endpointState.connectedDeviceName ?: "nearby phone")
+                    busy || endpointState.connectionState == TransportConnectionState.ERROR -> endpointState.statusMessage
+                    onSecondaryAction != null -> "Make one phone visible, then scan on the other. Already paired? Choose a saved phone below."
+                    else -> "Turn off Mobile Hotspot. Keep Wi-Fi and Location on, then scan on both phones."
+                },
+                style = MaterialTheme.typography.bodyMedium
             )
         }
-        Spacer(modifier = Modifier.height(6.dp))
-        Text(
-            text = buildString {
-                append(endpointState.hardwareAvailability.label)
-                endpointState.connectedDeviceName?.let { append(" • Peer: $it") }
-            },
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
         Spacer(modifier = Modifier.height(10.dp))
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
@@ -442,8 +425,9 @@ private fun TransportSectionHeader(
                         }
                     }
                 }
-                else -> {
+                else -> if (!busy) {
                     Button(
+                        modifier = Modifier.heightIn(min = 48.dp),
                         onClick = if (endpointState.isDiscovering) onStopScan else onStartScan,
                         enabled = endpointState.hardwareAvailability != HardwareAvailability.NOT_SUPPORTED &&
                             endpointState.hardwareAvailability != HardwareAvailability.PENDING_IMPLEMENTATION
@@ -457,14 +441,14 @@ private fun TransportSectionHeader(
                             Spacer(modifier = Modifier.width(8.dp))
                             Text("Stop Scan")
                         } else {
-                            Text("Find nearby devices")
+                            Text(if (onSecondaryAction != null) "Scan" else "Scan for phones")
                         }
                     }
                     if (endpointState.hardwareAvailability == HardwareAvailability.SUPPORTED_ENABLED &&
                         onSecondaryAction != null &&
                         secondaryActionLabel != null
                     ) {
-                        FilledTonalButton(onClick = onSecondaryAction) {
+                        FilledTonalButton(onClick = onSecondaryAction, modifier = Modifier.heightIn(min = 48.dp)) {
                             Icon(
                                 imageVector = Icons.Rounded.Visibility,
                                 contentDescription = null,
@@ -502,6 +486,7 @@ private fun checkLocationEnabled(context: Context): Boolean {
 
 @Composable
 private fun DiscoveredDeviceCard(
+    modifier: Modifier,
     device: DiscoveredDevice,
     isConnecting: Boolean,
     isOtherDeviceLocked: Boolean = false,
@@ -509,7 +494,7 @@ private fun DiscoveredDeviceCard(
     onDisconnect: () -> Unit,
     onPairAndConnect: (() -> Unit)? = null
 ) {
-    VaaniCard {
+    VaaniCard(modifier) {
         Column(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(12.dp)

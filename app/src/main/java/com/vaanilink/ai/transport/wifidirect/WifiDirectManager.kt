@@ -51,7 +51,7 @@ class WifiDirectManager(
     private var pendingPeerName: String? = null
     private var resolvedGroupPeerName: String? = null
     private var resolvedGroupPeerAddress: String? = null
-    private var p2pEnabledFromBroadcast: Boolean? = null
+    private var groupFormed = false
 
     private val _state = MutableStateFlow(
         TransportEndpointState(transport = TransportType.WIFI_DIRECT)
@@ -66,12 +66,8 @@ class WifiDirectManager(
         managerProvider = { wifiP2pManager },
         channelProvider = { channel },
         onP2pStateChanged = { enabled ->
-            p2pEnabledFromBroadcast = enabled
-            if (!enabled) {
-                handleGroupDisconnected("Wi-Fi Direct disabled on device.")
-            } else {
-                refreshState()
-            }
+            if (!enabled) handleGroupDisconnected("Wi-Fi Direct disabled on device.")
+            refreshState()
         },
         onConnectionInfoAvailable = { info ->
             handleConnectionInfo(info)
@@ -87,6 +83,9 @@ class WifiDirectManager(
                     current.copy(
                         connectedDeviceName = peerName,
                         connectedDeviceAddress = peerAddress ?: current.connectedDeviceAddress,
+                        discoveredDevices = current.discoveredDevices.map {
+                            it.copy(isConnected = it.address == peerAddress)
+                        },
                         statusMessage = "Connected to $peerName (${current.roleLabel ?: "Wi-Fi Direct"})"
                     )
                 }
@@ -125,11 +124,9 @@ class WifiDirectManager(
         },
         onSocketEstablished = { socket, roleLabel, peerAddress, connectionTimeMs ->
             val connectedPeer = resolvedGroupPeerName
-                ?: discovery.peers.value.firstOrNull { it.isConnected }?.name
                 ?: pendingPeerName
                 ?: peerAddress
             val resolvedMacOrIp = resolvedGroupPeerAddress ?: peerAddress
-            discovery.markConnectedDevice(resolvedGroupPeerAddress, connected = true)
             val session = java.util.UUID.randomUUID().toString()
             messageService.attachSocket(socket)
             _state.update { current ->
@@ -138,6 +135,9 @@ class WifiDirectManager(
                     isDiscovering = false,
                     connectedDeviceName = connectedPeer,
                     connectedDeviceAddress = resolvedMacOrIp,
+                    discoveredDevices = current.discoveredDevices.map {
+                        it.copy(isConnected = it.address == resolvedMacOrIp)
+                    },
                     roleLabel = roleLabel,
                     sessionId = session,
                     peerId = null,
@@ -186,7 +186,13 @@ class WifiDirectManager(
     private fun observeDiscoveryFlows() {
         scope.launch {
             discovery.peers.collect { peers ->
-                _state.update { it.copy(discoveredDevices = peers) }
+                _state.update { current ->
+                    current.copy(discoveredDevices = peers.map { peer ->
+                        val linked = current.connectionState == TransportConnectionState.CONNECTED &&
+                            peer.address == current.connectedDeviceAddress
+                        peer.copy(isConnected = linked)
+                    })
+                }
             }
         }
         scope.launch {
@@ -228,7 +234,7 @@ class WifiDirectManager(
         if (channel == null && wifiP2pManager != null && hasWifiDirectHardware()) {
             initializeChannel()
         }
-        val wifiEnabled = (wifiManager?.isWifiEnabled ?: true) && (p2pEnabledFromBroadcast ?: true)
+        val wifiEnabled = wifiManager?.isWifiEnabled ?: true
         val availability = when {
             !hasWifiDirectHardware() || wifiP2pManager == null -> HardwareAvailability.NOT_SUPPORTED
             channel == null -> HardwareAvailability.NOT_SUPPORTED
@@ -264,7 +270,8 @@ class WifiDirectManager(
                 HardwareAvailability.SUPPORTED_DISABLED ->
                     "Wi-Fi is disabled. Enable Wi-Fi to use Wi-Fi Direct peer discovery."
                 HardwareAvailability.SUPPORTED_ENABLED ->
-                    if (nextConnection == TransportConnectionState.CONNECTED) {
+                    if (nextConnection == TransportConnectionState.CONNECTED ||
+                        nextConnection == TransportConnectionState.CONNECTING) {
                         current.statusMessage
                     } else {
                         "Wi-Fi Direct ready. Tap Scan Peers to discover nearby devices."
@@ -314,7 +321,8 @@ class WifiDirectManager(
             }
             return
         }
-        discovery.stopDiscovery()
+        // Let Android stop discovery during negotiation. Explicitly stopping here
+        // can flush the peer list before connect() resolves the selected device.
         connection.connectToPeer(device.address, device.name)
     }
 
@@ -367,20 +375,21 @@ class WifiDirectManager(
 
     private fun handleConnectionInfo(info: WifiP2pInfo) {
         if (info.groupFormed) {
+            groupFormed = true
             connection.handleConnectionInfo(info)
-        } else if (_state.value.connectionState == TransportConnectionState.CONNECTED ||
-            _state.value.connectionState == TransportConnectionState.CONNECTING
-        ) {
+        } else if (groupFormed) {
+            // A negative snapshot during invitation is normal. Keep the negotiation timer alive.
             handleGroupDisconnected("Wi-Fi Direct group dissolved.")
         }
     }
 
     private fun handleGroupDisconnected(reason: String) {
         scope.launch {
+            groupFormed = false
             pendingPeerName = null
             resolvedGroupPeerName = null
             resolvedGroupPeerAddress = null
-            discovery.markConnectedDevice(null, connected = false)
+            discovery.clearPeers()
             messageService.detach()
             connection.closeSocketsOnly()
             _state.update { current ->
@@ -392,6 +401,7 @@ class WifiDirectManager(
                     },
                     connectedDeviceName = null,
                     connectedDeviceAddress = null,
+                    discoveredDevices = current.discoveredDevices.map { it.copy(isConnected = false) },
                     sessionId = null,
                     peerId = null,
                     roleLabel = null,

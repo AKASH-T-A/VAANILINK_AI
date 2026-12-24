@@ -1,6 +1,10 @@
 package com.vaanilink.ai
 
 import android.os.Bundle
+import androidx.compose.runtime.SideEffect
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.graphics.luminance
+import androidx.core.view.WindowCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -32,6 +36,12 @@ class MainActivity : ComponentActivity() {
             }
 
             VaaniLinkTheme(themeMode = themeMode) {
+                val lightBars = MaterialTheme.colorScheme.background.luminance() > .5f
+                SideEffect {
+                    val bars = WindowCompat.getInsetsController(window, window.decorView)
+                    bars.isAppearanceLightStatusBars = lightBars
+                    bars.isAppearanceLightNavigationBars = lightBars
+                }
                 VaaniLinkNavHost(
                     viewModelFactory = container.viewModelFactory,
                     onRequestPermissions = { permissions ->

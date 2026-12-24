@@ -1,5 +1,8 @@
 package com.vaanilink.ai.ui.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -48,7 +51,7 @@ fun VaaniCard(
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = containerColor.compositeOver(MaterialTheme.colorScheme.surface)),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -63,10 +66,11 @@ fun StatusBadge(
     color: Color,
     modifier: Modifier = Modifier
 ) {
+    val tone by animateColorAsState(color, label = "Connection indicator")
     Surface(
-        modifier = modifier,
+        modifier = modifier.animateContentSize(),
         shape = RoundedCornerShape(50),
-        color = color.copy(alpha = 0.14f)
+        color = tone.copy(alpha = 0.13f)
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
@@ -77,7 +81,7 @@ fun StatusBadge(
                 modifier = Modifier
                     .size(7.dp)
                     .clip(CircleShape)
-                    .background(color)
+                    .background(tone)
             )
             Text(
                 text = label,
@@ -108,7 +112,7 @@ fun SectionHeader(
     Column(modifier = modifier.fillMaxWidth()) {
         Text(
             text = title,
-            style = MaterialTheme.typography.titleLarge,
+            style = MaterialTheme.typography.headlineMedium,
             color = MaterialTheme.colorScheme.onBackground
         )
         if (!subtitle.isNullOrBlank()) {

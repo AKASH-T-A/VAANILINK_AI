@@ -6,6 +6,7 @@ import android.net.wifi.p2p.WifiP2pConfig
 import android.net.wifi.p2p.WifiP2pInfo
 import android.net.wifi.p2p.WifiP2pManager
 import android.os.SystemClock
+import com.vaanilink.ai.BuildConfig
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -38,12 +39,12 @@ class WifiDirectConnection(
     private val onError: (String) -> Unit
 ) {
     companion object {
-        const val SERVER_PORT = 8988
+        val SERVER_PORT = if (BuildConfig.APPLICATION_ID.endsWith(".qa")) 18988 else 8988
         private const val SOCKET_CONNECT_TIMEOUT_MS = 4_000
         private const val SERVER_ACCEPT_TIMEOUT_MS = 35_000
         private const val MAX_CLIENT_RETRIES = 16
         private const val CLIENT_RETRY_DELAY_MS = 600L
-        private const val GROUP_NEGOTIATION_TIMEOUT_MS = 25_000L
+        private const val GROUP_NEGOTIATION_TIMEOUT_MS = 60_000L
     }
 
     private var serverSocket: ServerSocket? = null
@@ -95,7 +96,7 @@ class WifiDirectConnection(
                         connectStartElapsedMs = null
                         onError(
                             "Wi-Fi Direct connection failed (${WifiDirectDiscovery.reasonLabel(reasonCode)}). " +
-                                "Ensure Location and Wi-Fi are enabled on both devices."
+                                "Scan again on both phones, then tap Connect on only one phone."
                         )
                     }
                 }

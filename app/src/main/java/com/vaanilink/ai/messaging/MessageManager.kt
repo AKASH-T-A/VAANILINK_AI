@@ -93,6 +93,10 @@ class MessageManager(
                     is TransportEvent.ErrorOccurred -> {
                         _errors.emit(when {
                             event.message.contains("permission", ignoreCase = true) -> "Allow nearby device access in Settings, then try again."
+                            event.message.startsWith("Wi-Fi Direct scan failed") -> event.message
+                            event.message.startsWith("Bluetooth pairing with") -> event.message
+                            event.message.contains("startDiscovery()") ->
+                                "Bluetooth could not start scanning. Stop any other scan and try again."
                             else -> "Unable to connect using ${event.transport.displayName}. Keep both phones nearby with VaaniLink AI open, then try again."
                         })
                     }

@@ -3,7 +3,7 @@ package com.vaanilink.ai.ui.navigation
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.ChatBubbleOutline
-import androidx.compose.material.icons.rounded.Dashboard
+import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Radar
 import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Settings
@@ -17,7 +17,7 @@ sealed class Screen(
     val icon: ImageVector? = null
 ) {
     data object Splash : Screen("splash", "VaaniLink AI")
-    data object Dashboard : Screen("dashboard", "Home", Icons.Rounded.Dashboard)
+    data object Dashboard : Screen("dashboard", "Home", Icons.Rounded.Home)
     data object Discovery : Screen("discovery", "Devices", Icons.Rounded.Radar)
     data object Messaging : Screen("messaging", "Messages", Icons.Rounded.ChatBubbleOutline)
     data object AdaptiveLink : Screen("adaptive_link", "Adaptive Link", Icons.Rounded.AutoAwesome)

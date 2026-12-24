@@ -37,6 +37,7 @@ class BluetoothDiscovery(
     private val adapterProvider: () -> BluetoothAdapter?,
     private val onStateRefreshRequested: () -> Unit,
     private val onDiscoveryError: (String) -> Unit,
+    private val onPairingFailed: (String) -> Unit,
     private val onPairingStatus: (String) -> Unit = {},
     private val onBondCompleted: (address: String, name: String) -> Unit = { _, _ -> }
 ) {
@@ -112,7 +113,7 @@ class BluetoothDiscovery(
                             BluetoothDevice.BOND_NONE -> {
                                 if (prevState == BluetoothDevice.BOND_BONDING) {
                                     clearPendingPairing()
-                                    onDiscoveryError(
+                                    onPairingFailed(
                                         "Bluetooth pairing with $name was cancelled or rejected."
                                     )
                                 }
@@ -296,11 +297,7 @@ class BluetoothDiscovery(
             }
             pendingPairAddress = address
             pendingPairName = resolvedName
-            if (device.bondState == BluetoothDevice.BOND_BONDING) {
-                onPairingStatus("Already pairing with $resolvedName. Accept system prompt on both phones.")
-                return
-            }
-            val started = device.createBond()
+            val started = device.bondState == BluetoothDevice.BOND_BONDING || device.createBond()
             if (started) {
                 onPairingStatus("Sent Bluetooth pairing request to $resolvedName...")
                 pairTimeoutJob?.cancel()
@@ -308,7 +305,7 @@ class BluetoothDiscovery(
                     delay(PAIRING_TIMEOUT_MS)
                     if (pendingPairAddress == address) {
                         clearPendingPairing()
-                        onDiscoveryError(
+                        onPairingFailed(
                             "Bluetooth pairing with $resolvedName timed out. Accept the prompt on both phones and retry."
                         )
                     }

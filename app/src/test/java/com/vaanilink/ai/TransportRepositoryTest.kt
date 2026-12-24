@@ -85,6 +85,24 @@ class TransportRepositoryTest {
     }
 
     @Test
+    fun discoveryAndPairingErrorsReachDevicesScreen() = runTest(testDispatcher) {
+        val bt = FakeDriver(TransportType.BLUETOOTH_CLASSIC)
+        val wifi = FakeDriver(TransportType.WIFI_DIRECT)
+        val repo = TransportRepository(bluetoothManager = bt, wifiDirectManager = wifi)
+        advanceUntilIdle()
+        val scan = "Wi-Fi Direct scan failed (Framework busy). Turn off Mobile Hotspot."
+        wifi.mutableEvents.emit(TransportEvent.ErrorOccurred(wifi.transportType, scan))
+        advanceUntilIdle()
+        assertEquals(scan, repo.lastError.value)
+        repo.startBluetoothDiscovery()
+        assertEquals(null, repo.lastError.value)
+        val pairing = "Bluetooth pairing with phone was cancelled or rejected."
+        bt.mutableEvents.emit(TransportEvent.ErrorOccurred(bt.transportType, pairing))
+        advanceUntilIdle()
+        assertEquals(pairing, repo.lastError.value)
+    }
+
+    @Test
     fun keepsBluetoothAndWifiDirectStatesIndependentAndTracksAckDelivery() = runTest(testDispatcher) {
         val bt = FakeDriver(TransportType.BLUETOOTH_CLASSIC)
         val wifi = FakeDriver(TransportType.WIFI_DIRECT)

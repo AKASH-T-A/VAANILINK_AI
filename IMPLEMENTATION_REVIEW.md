@@ -94,4 +94,16 @@ The debug build and Android instrumentation APK compiled. All 32 JVM tests passe
 
 The Android 16 emulator passed NativeModelParityTest and NavigationTest. Navigation passed again at 200% font size. The physical Android 16 ARM64 phone passed NativeModelParityTest using the isolated package. Its navigation run found no Compose hierarchy while the lock screen was showing. Both temporary QA packages were removed after testing. The existing app uses a different signing key, so the standard debug APK cannot update it directly.
 
-The build/qa directory contains VaaniLink-debug.apk and VaaniLink-device-test.apk. The latter has the .qa suffix and separate storage for side-by-side testing. Two-phone discovery, pairing, delivery, radio failover and low-end endurance remain open. Training data is still empty, so live selection uses the rule fallback.
+The build/qa directory contains VaaniLink-debug.apk and VaaniLink-device-test.apk. The latter has the .qa suffix and separate storage for side-by-side testing. See the subsequent two-phone checks below. Fresh pairing, delivery, radio failover and low-end endurance remain open. Training data is still empty, so live selection uses the rule fallback.
+
+### Two-phone discovery checks on December 24
+
+Installed VaaniLink Test (com.vaanilink.ai.qa) on the iQOO Z9 5G and Galaxy A15 5G. The earlier installations were left intact. The isolated build passed all 33 JVM tests, including discovery and pairing error reporting. Lint found 0 errors and 29 warnings.
+
+Bluetooth discovery found the Samsung after the user approved visibility. The phones were already paired. Both showed a connected RFCOMM session with the iQOO as client. To reconnect without discovery, expand Show Previously Paired in Devices and select the other phone.
+
+On the iQOO, Wi-Fi Direct scans failed with Mobile Hotspot active even though Wi-Fi, Location and permissions were enabled. After disabling Mobile Hotspot, both phones listed each other. Keep Devices open, scan under Wi-Fi Direct on both phones and initiate from just one. Removing the explicit stopPeerDiscovery call before connect allowed the invitation to reach the Samsung.
+
+The final test build uses isolated Bluetooth service UUIDs and TCP port 18988 so older copies cannot take an incoming connection. Both test phones must use this build. The normal app retains its original UUIDs and port 8988.
+
+After invitation approval both phones entered GroupCreatedState and the app reported a connected TCP session, with Samsung as group owner and iQOO as client. Samsung then connected to the saved iQOO over Bluetooth. Both test apps reported connected RFCOMM endpoints while Wi-Fi Direct stayed up. No chat messages were sent during these connection checks.

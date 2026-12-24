@@ -1,5 +1,16 @@
 package com.vaanilink.ai.ui.screens
 
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,7 +35,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -50,8 +61,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vaanilink.ai.domain.model.ChatMessage
 import com.vaanilink.ai.domain.model.DeliveryStatus
 import com.vaanilink.ai.domain.model.TransportType
-import com.vaanilink.ai.ui.components.SectionHeader
-import com.vaanilink.ai.ui.components.UnavailableStateBanner
 import com.vaanilink.ai.ui.components.VaaniCard
 import com.vaanilink.ai.ui.theme.StatusError
 import com.vaanilink.ai.ui.viewmodel.MessagingViewModel
@@ -107,11 +116,25 @@ fun MessagingScreen(
             .imePadding()
             .padding(16.dp)
     ) {
-        SectionHeader(
-            title = state.activePeerName ?: "Messages",
-            subtitle = if (state.activeTransport == TransportType.NONE) "Connect to a nearby phone to send messages"
-                else "Connected via ${state.activeTransport.displayName}"
-        )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.size(48.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
+                contentAlignment = Alignment.Center) {
+                Crossfade(state.activeTransport, label = "Chat connection") { transport ->
+                    Icon(when (transport) {
+                        TransportType.WIFI_DIRECT -> Icons.Rounded.Wifi
+                        TransportType.BLUETOOTH_CLASSIC -> Icons.Rounded.Bluetooth
+                        else -> Icons.Rounded.ChatBubbleOutline
+                    }, null, tint = MaterialTheme.colorScheme.primary)
+                }
+            }
+            Column(Modifier.weight(1f)) {
+                Text(state.activePeerName ?: "Messages", style = MaterialTheme.typography.titleLarge,
+                    maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                Text(if (state.activeTransport == TransportType.NONE) "No active connection"
+                    else "Connected via ${state.activeTransport.displayName}",
+                    style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
         if (state.chats.size > 1) {
             TextButton(onClick = { choosing = true }) { Text("Choose conversation") }
         }
@@ -148,25 +171,30 @@ fun MessagingScreen(
 
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             if (state.messages.isEmpty()) {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    UnavailableStateBanner(
-                        title = if (state.activeTransport == TransportType.NONE) {
-                            "Start a conversation"
-                        } else {
-                            "Ready to send"
-                        },
-                        description = if (state.activeTransport == TransportType.NONE) {
-                            "Open VaaniLink AI on both phones, then find a nearby device."
-                        } else {
-                            "Messages are delivered when the other phone acknowledges them."
-                        },
-                        icon = Icons.Rounded.ChatBubbleOutline
-                    )
-                    if (state.activeTransport == TransportType.NONE) {
-                        FilledTonalButton(
-                            onClick = onOpenDiscovery,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
+                val offline = state.activeTransport == TransportType.NONE
+                Column(
+                    Modifier.align(Alignment.Center).verticalScroll(rememberScrollState()).padding(12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    val reveal = remember { Animatable(0f) }
+                    LaunchedEffect(Unit) { reveal.animateTo(1f, tween(380)) }
+                    Box(Modifier.size(94.dp).graphicsLayer {
+                        scaleX = .8f + .2f * reveal.value
+                        scaleY = scaleX
+                        rotationZ = -10f * (1 - reveal.value)
+                    }.background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
+                        contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.Forum, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary)
+                    }
+                    Text(if (offline) "Start a conversation" else "Ready to send",
+                        style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+                    Text(if (offline) "Open VaaniLink on both phones, then connect using Bluetooth or Wi-Fi Direct."
+                         else "Send your first message directly to this phone.",
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center)
+                    if (offline) {
+                        Button(onClick = onOpenDiscovery, modifier = Modifier.heightIn(min = 48.dp)) {
                             Text("Find nearby devices")
                         }
                     }
@@ -180,6 +208,7 @@ fun MessagingScreen(
                 ) {
                     items(state.messages, key = { it.id }) { msg ->
                         MessageBubble(
+                            modifier = Modifier.animateItem(),
                             message = msg,
                             onRetry = { viewModel.retryMessage(msg.id) }
                         )
@@ -213,23 +242,40 @@ fun MessagingScreen(
                     )
                 },
                 maxLines = 4,
-                shape = RoundedCornerShape(24.dp),
+                shape = RoundedCornerShape(20.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                    focusedContainerColor = MaterialTheme.colorScheme.surface,
+                    unfocusedBorderColor = MaterialTheme.colorScheme.outline
+                ),
                 enabled = state.activeTransport != TransportType.NONE
             )
+            val canSend = state.activeTransport != TransportType.NONE && messageInput.isNotBlank()
+            val sendScale = animateFloatAsState(if (canSend) 1.04f else 1f,
+                spring(stiffness = Spring.StiffnessMedium), label = "Send ready")
             Button(
                 onClick = {
                     val recipient = state.recipient ?: return@Button
                     if (viewModel.sendMessage(messageInput, recipient)) draft = ""
                 },
-                enabled = state.activeTransport != TransportType.NONE && messageInput.isNotBlank(),
-                modifier = Modifier.heightIn(min = 48.dp)
-            ) { Text("Send") }
+                enabled = canSend,
+                contentPadding = PaddingValues(horizontal = 14.dp),
+                modifier = Modifier.heightIn(min = 52.dp).graphicsLayer {
+                    scaleX = sendScale.value
+                    scaleY = sendScale.value
+                }
+            ) {
+                Icon(Icons.AutoMirrored.Rounded.Send, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Send")
+            }
         }
     }
 }
 
 @Composable
 private fun MessageBubble(
+    modifier: Modifier,
     message: ChatMessage,
     onRetry: () -> Unit
 ) {
@@ -237,21 +283,21 @@ private fun MessageBubble(
     val bubbleColor = if (message.isOutgoing) {
         MaterialTheme.colorScheme.primary
     } else {
-        MaterialTheme.colorScheme.surfaceVariant
+        MaterialTheme.colorScheme.surface
     }
     val contentColor = if (message.isOutgoing) {
         MaterialTheme.colorScheme.onPrimary
     } else {
         MaterialTheme.colorScheme.onSurface
     }
-    val formatter = remember { SimpleDateFormat("HH:mm:ss", Locale.getDefault()) }
+    val formatter = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
 
     Box(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         contentAlignment = alignment
     ) {
         Surface(
-            modifier = Modifier.widthIn(max = 310.dp),
+            modifier = Modifier.widthIn(max = 310.dp).animateContentSize(),
             shape = RoundedCornerShape(
                 topStart = 18.dp,
                 topEnd = 18.dp,
@@ -293,18 +339,16 @@ private fun MessageBubble(
                             DeliveryStatus.FAILED -> Icons.Rounded.ErrorOutline
                         }
                         val statusDetail = when (message.deliveryStatus) {
-                            DeliveryStatus.SENT -> "Sent - waiting for confirmation"
-                            DeliveryStatus.DELIVERED -> "Delivered - acknowledged"
+                            DeliveryStatus.SENT -> "Sent"
+                            DeliveryStatus.DELIVERED -> "Delivered"
                             else -> message.deliveryStatus.label
                         }
-                        Icon(
-                            imageVector = statusIcon,
-                            contentDescription = message.deliveryStatus.label,
-                            tint = contentColor.copy(alpha = 0.92f),
-                            modifier = Modifier.height(14.dp)
-                        )
+                        AnimatedContent(statusIcon, transitionSpec = {
+                            (scaleIn(initialScale = .6f) + fadeIn()) togetherWith fadeOut(tween(90))
+                        }, label = "Delivery receipt") { icon ->
+                            Icon(icon, null, tint = contentColor, modifier = Modifier.size(18.dp))
+                        }
                         Text(
-                            modifier = Modifier.weight(1f),
                             text = statusDetail,
                             style = MaterialTheme.typography.labelSmall,
                             color = contentColor.copy(alpha = 0.88f)

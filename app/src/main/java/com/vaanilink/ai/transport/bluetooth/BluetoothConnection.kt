@@ -6,6 +6,7 @@ import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothServerSocket
 import android.bluetooth.BluetoothSocket
 import android.os.SystemClock
+import com.vaanilink.ai.BuildConfig
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -40,8 +41,14 @@ class BluetoothConnection(
     companion object {
         const val SERVICE_NAME = "VaaniLinkRFCOMM"
         const val INSECURE_SERVICE_NAME = "VaaniLinkRFCOMMInsecure"
-        val SERVICE_UUID: UUID = UUID.fromString("8a4d2c10-6b7e-4b92-9f4e-3d5c8b21a701")
-        val INSECURE_SERVICE_UUID: UUID = UUID.fromString("8a4d2c10-6b7e-4b92-9f4e-3d5c8b21a702")
+        // Keep the side-by-side test install from connecting to a production listener.
+        private val isolated = BuildConfig.APPLICATION_ID.endsWith(".qa")
+        val SERVICE_UUID: UUID = UUID.fromString(
+            if (isolated) "389d0338-9d0c-4579-8873-7d1f5fe0e91b" else "8a4d2c10-6b7e-4b92-9f4e-3d5c8b21a701"
+        )
+        val INSECURE_SERVICE_UUID: UUID = UUID.fromString(
+            if (isolated) "050304cb-f3f3-476c-bfdc-2a3c8f61e4f7" else "8a4d2c10-6b7e-4b92-9f4e-3d5c8b21a702"
+        )
     }
 
     private val serverSockets = mutableListOf<BluetoothServerSocket>()
