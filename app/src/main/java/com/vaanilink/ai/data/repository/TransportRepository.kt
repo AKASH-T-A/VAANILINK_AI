@@ -424,13 +424,18 @@ class TransportRepository(
         wifiDirectManager?.refreshState()
     }
 
+    fun startNearbyDiscovery(bluetooth: Boolean, wifiDirect: Boolean) {
+        clearError()
+        if (bluetooth) bluetoothManager?.startDiscovery()
+        if (wifiDirect) wifiDirectManager?.startDiscovery()
+    }
+
     fun startBluetoothDiscovery() {
         if (bluetoothManager == null) {
             _lastError.value = "Bluetooth Classic service is not yet connected in this build."
             return
         }
-        _lastError.value = null
-        bluetoothManager.startDiscovery()
+        startNearbyDiscovery(bluetooth = true, wifiDirect = false)
     }
 
     fun stopBluetoothDiscovery() {
@@ -442,8 +447,7 @@ class TransportRepository(
             _lastError.value = "Wi-Fi Direct service is not yet connected in this build."
             return
         }
-        _lastError.value = null
-        wifiDirectManager.startDiscovery()
+        startNearbyDiscovery(bluetooth = false, wifiDirect = true)
     }
 
     fun stopWifiDirectDiscovery() {

@@ -11,6 +11,10 @@ class NavigationTest {
     @Test
     fun mainTabsAndDisconnectedChat() {
         compose.onNodeWithText("Send a message").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Send a message").performClick()
+        compose.onNodeWithText("Nearby devices").assertIsDisplayed()
+        compose.onNodeWithText("Home").performClick()
+        compose.onNodeWithText("Send a message").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Chats").performClick()
         compose.onNodeWithText("Send").assertIsNotEnabled()
         compose.onNodeWithText("Find nearby devices").performClick()

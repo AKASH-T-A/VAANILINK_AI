@@ -107,3 +107,11 @@ On the iQOO, Wi-Fi Direct scans failed with Mobile Hotspot active even though Wi
 The final test build uses isolated Bluetooth service UUIDs and TCP port 18988 so older copies cannot take an incoming connection. Both test phones must use this build. The normal app retains its original UUIDs and port 8988.
 
 After invitation approval both phones entered GroupCreatedState and the app reported a connected TCP session, with Samsung as group owner and iQOO as client. Samsung then connected to the saved iQOO over Bluetooth. Both test apps reported connected RFCOMM endpoints while Wi-Fi Direct stayed up. No chat messages were sent during these connection checks.
+
+### Live discovery radar
+
+The Android implementation uses Compose Canvas with the [React Bits Radar](https://reactbits.dev/backgrounds/radar) as its visual reference. It has six rings, twelve spokes, a six-second rotation and a 0.35-radian trail decay. The app draws only live Bluetooth results and Wi-Fi P2P peers. A marker represents one transport and address. Its position is symbolic. A single handset may appear twice if discovered through both radios. The native animation has no location, network or WebView dependency.
+
+The iQOO Z9 ran the updated isolated APK. Bluetooth discovery returned three results in one scan. Rescanning cleared the old results and manual stop retained the current list. Wi-Fi was disabled on the phone during that test. The temporary Android emulator verified permission gating, concurrent radio discovery, the no-results state, cancellation on navigation and Wi-Fi P2P shutdown. No physical P2P marker or fresh message delivery was verified in this run.
+
+The build used the cached Gradle 8.14.3 distribution with the local wrapper edit preserved. All 35 unit tests and the emulator navigation test passed. Lint reported zero errors and 29 warnings. The device APK and radar recording are in build/qa.

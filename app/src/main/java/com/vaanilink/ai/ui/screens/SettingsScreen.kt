@@ -1,5 +1,7 @@
 package com.vaanilink.ai.ui.screens
 
+import com.vaanilink.ai.ui.components.respondToPointer
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -101,7 +103,7 @@ fun SettingsScreen(
                         Surface(selected = selected, onClick = { viewModel.setThemeMode(mode) },
                             shape = MaterialTheme.shapes.medium, color = tone,
                             contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.padding(vertical = 4.dp)) {
+                            modifier = Modifier.padding(vertical = 4.dp).respondToPointer()) {
                             Row(Modifier.heightIn(min = 52.dp).padding(horizontal = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically) {
                                 Icon(when (mode) {
@@ -203,7 +205,7 @@ fun SettingsScreen(
                 Text("Connection preferences and diagnostics", style = MaterialTheme.typography.bodyMedium)
                 listOf(Screen.AdaptiveLink, Screen.NetworkMonitoring, Screen.MlAnalytics, Screen.ExperimentMode).forEach { screen ->
                     HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-                    TextButton(onClick = { onNavigate(screen.route) }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                    TextButton(onClick = { onNavigate(screen.route) }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).respondToPointer()) {
                         screen.icon?.let { Icon(it, null) }
                         Spacer(Modifier.width(12.dp))
                         Text(screen.title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)

@@ -2,30 +2,33 @@ package com.vaanilink.ai.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Core Brand Palette: Navy Blue, Royal Blue, Violet, White, Subtle Grey
-val NavyDeep = Color(0xFF141E38)
-val NavyPrimary = Color(0xFF162951)
-val NavySurface = Color(0xFF1D2C48)
-val NavyContainer = Color(0xFF233D75)
+// Core Brand Palette: Black, white and navy with cool silver highlights
+val NavyDeep = Color(0xFF090E17)
+val NavyPrimary = Color(0xFF0B2142)
+val NavySurface = Color(0xFF14253D)
+val NavyContainer = Color(0xFF152E50)
 
-val RoyalBlue = Color(0xFF244BC8)
-val RoyalBlueBright = Color(0xFF315CF6)
-val RoyalBlueLight = Color(0xFFE2EAFF)
-val RoyalBlueSoft = Color(0xFFAAC2FF)
+val RoyalBlue = Color(0xFF214978)
+val RoyalBlueBright = Color(0xFF183D69)
+val RoyalBlueLight = Color(0xFFDFE9F6)
+val RoyalBlueSoft = Color(0xFFA8C9F0)
 
-val VioletAccent = Color(0xFF7C3AED)
-val VioletBright = Color(0xFF8B5CF6)
-val VioletLight = Color(0xFFEDE9FE)
-val VioletSoft = Color(0xFFC4B5FD)
+val SteelBlue = Color(0xFF628BB6)
+val OceanBlue = Color(0xFF315D98)
+val MistBlue = Color(0xFFE9EFF6)
+val IceBlue = Color(0xFFE1EEFF)
 
 val PureWhite = Color(0xFFFFFFFF)
-val SoftWhite = Color(0xFFF5F7FC)
-val SubtleGrey50 = Color(0xFFEDF1FA)
-val SubtleGrey200 = Color(0xFFDBE2F0)
-val SubtleGrey400 = Color(0xFFB8C5DF)
-val SubtleGrey600 = Color(0xFF52617B)
+val SoftWhite = Color(0xFFFFFFFF)
+val SubtleGrey50 = Color(0xFFF0F4F8)
+val SubtleGrey200 = Color(0xFFCCD6E2)
+val SubtleGrey400 = Color(0xFFBBC7D6)
+val SubtleGrey600 = Color(0xFF405268)
 val SubtleGrey800 = Color(0xFF2C3C59)
-val DarkBackground = Color(0xFF0B1326)
+val DarkBackground = Color(0xFF020305)
+val SilverBlue = Color(0xFF92BAEB)
+val InkSurface = Color(0xFF0D131D)
+val SlateSurface = Color(0xFF19283C)
 
 // Semantic Status Colors
 val StatusSuccess = Color(0xFF10B981)

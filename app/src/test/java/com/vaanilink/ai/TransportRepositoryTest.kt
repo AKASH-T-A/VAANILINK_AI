@@ -1,6 +1,9 @@
 package com.vaanilink.ai
 
 import com.vaanilink.ai.data.repository.TransportRepository
+import com.vaanilink.ai.ui.viewmodel.DiscoveryViewModel
+import com.vaanilink.ai.ui.viewmodel.DiscoveryUiState
+import com.vaanilink.ai.ui.viewmodel.ScanSession
 import com.vaanilink.ai.domain.model.DeliveryStatus
 import com.vaanilink.ai.domain.model.DiscoveredDevice
 import com.vaanilink.ai.domain.model.HardwareAvailability
@@ -65,8 +68,14 @@ class TransportRepositoryTest {
         var lastRecordedLatencyMs: Long? = null
 
         override fun refreshState() = Unit
-        override fun startDiscovery() = Unit
-        override fun stopDiscovery() = Unit
+        var starts = 0
+        override fun startDiscovery() {
+            starts++
+            mutableState.value = mutableState.value.copy(isDiscovering = true)
+        }
+        override fun stopDiscovery() {
+            mutableState.value = mutableState.value.copy(isDiscovering = false)
+        }
         override fun connect(device: DiscoveredDevice) = Unit
         override fun disconnect() = Unit
 
@@ -82,6 +91,52 @@ class TransportRepositoryTest {
         }
 
         override fun release() = Unit
+    }
+
+    @Test
+    fun radarIncludesOnlyLiveUniqueEndpointsFromRequestedRadios() {
+        val bluetooth = TransportType.BLUETOOTH_CLASSIC
+        val wifi = TransportType.WIFI_DIRECT
+        val saved = DiscoveredDevice("saved", "saved", "saved", bluetooth, isPairedOrSaved = true)
+        val live = saved.copy(address = "live", isLiveNearby = true)
+        val bt = TransportEndpointState(bluetooth, discoveredDevices = listOf(saved, live, live, live.copy(address = "")))
+        val direct = TransportEndpointState(wifi, discoveredDevices = listOf(live.copy(transport = wifi)))
+        val idle = DiscoveryUiState(bt, direct, null)
+        assertEquals(0, idle.results.size)
+        val one = idle.copy(session = ScanSession(1, bluetooth = true))
+        assertEquals(listOf(live), one.results)
+        assertEquals(2, one.copy(session = ScanSession(2, true, true)).results.size)
+    }
+
+    @Test
+    fun scanUsesReadyRadiosAndStopsOnTimeoutOrCancellation() = runTest(testDispatcher) {
+        val bt = FakeDriver(TransportType.BLUETOOTH_CLASSIC)
+        val wifi = FakeDriver(TransportType.WIFI_DIRECT)
+        wifi.mutableState.value = wifi.mutableState.value.copy(hardwareAvailability = HardwareAvailability.SUPPORTED_DISABLED)
+        val repo = TransportRepository(bluetoothManager = bt, wifiDirectManager = wifi)
+        val vm = DiscoveryViewModel(repo)
+        testScheduler.runCurrent()
+        vm.scan(true, true)
+        testScheduler.runCurrent()
+        assertEquals(1, bt.starts)
+        assertEquals(0, wifi.starts)
+        assertEquals(true, vm.uiState.value.scanning)
+        vm.stopScan()
+        testScheduler.runCurrent()
+        assertEquals(false, bt.state.value.isDiscovering)
+        assertEquals("Scanning stopped", vm.uiState.value.status)
+        wifi.mutableState.value = wifi.mutableState.value.copy(hardwareAvailability = HardwareAvailability.SUPPORTED_ENABLED)
+        testScheduler.runCurrent()
+        vm.scan(true, true)
+        testScheduler.runCurrent()
+        assertEquals(1, wifi.starts)
+        bt.stopDiscovery()
+        testScheduler.runCurrent()
+        assertEquals(true, vm.uiState.value.scanning)
+        advanceUntilIdle()
+        assertEquals(false, wifi.state.value.isDiscovering)
+        assertEquals("Device discovery completed", vm.uiState.value.status)
+        repo.release()
     }
 
     @Test

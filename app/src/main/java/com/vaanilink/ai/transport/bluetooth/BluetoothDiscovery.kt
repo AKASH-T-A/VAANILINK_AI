@@ -72,10 +72,11 @@ class BluetoothDiscovery(
                     onStateRefreshRequested()
                 }
                 BluetoothAdapter.ACTION_DISCOVERY_STARTED -> {
-                    _isDiscovering.value = true
+                    if (!_isDiscovering.value) return
                     discoveryStartElapsedMs = SystemClock.elapsedRealtime()
                 }
                 BluetoothAdapter.ACTION_DISCOVERY_FINISHED -> {
+                    if (!_isDiscovering.value || runCatching { adapterProvider()?.isDiscovering == true }.getOrDefault(false)) return
                     _isDiscovering.value = false
                     discoveryStartElapsedMs?.let { startedAt ->
                         _lastDiscoveryTimeMs.value =
@@ -85,6 +86,7 @@ class BluetoothDiscovery(
                     onStateRefreshRequested()
                 }
                 BluetoothDevice.ACTION_FOUND -> {
+                    if (!_isDiscovering.value || !hasScanPermission() || !hasConnectPermission()) return
                     val device = extractBluetoothDevice(intent) ?: return
                     val rssi = intent.getShortExtra(BluetoothDevice.EXTRA_RSSI, Short.MIN_VALUE)
                         .toInt()
@@ -238,6 +240,7 @@ class BluetoothDiscovery(
             if (adapter.isDiscovering) {
                 adapter.cancelDiscovery()
             }
+            _lastDiscoveryTimeMs.value = null
             discoveryStartElapsedMs = SystemClock.elapsedRealtime()
             val started = adapter.startDiscovery()
             if (!started) {
@@ -257,6 +260,9 @@ class BluetoothDiscovery(
 
     @SuppressLint("MissingPermission")
     fun stopDiscovery() {
+        if (!_isDiscovering.value) return
+        _isDiscovering.value = false
+        discoveryStartElapsedMs = null
         val adapter = adapterProvider() ?: return
         if (!hasScanPermission()) return
         try {

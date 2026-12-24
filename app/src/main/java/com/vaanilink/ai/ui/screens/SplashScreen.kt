@@ -33,7 +33,7 @@ import com.vaanilink.ai.ui.components.VaaniLinkLogo
 import com.vaanilink.ai.ui.theme.NavyDeep
 import com.vaanilink.ai.ui.theme.NavyPrimary
 import com.vaanilink.ai.ui.theme.RoyalBlue
-import com.vaanilink.ai.ui.theme.VioletAccent
+import com.vaanilink.ai.ui.theme.SteelBlue
 import kotlinx.coroutines.delay
 
 @Composable
@@ -61,7 +61,7 @@ fun SplashScreen(
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    colors = listOf(NavyDeep, NavyPrimary, RoyalBlue.copy(alpha = 0.85f))
+                    colors = listOf(Color(0xAA050505), Color(0xBB102441), Color(0xBB03070F))
                 )
             )
             .padding(32.dp),
@@ -96,7 +96,7 @@ fun SplashScreen(
                     .width(200.dp)
                     .height(6.dp)
                     .clip(RoundedCornerShape(50)),
-                color = VioletAccent,
+                color = SteelBlue,
                 trackColor = Color.White.copy(alpha = 0.22f)
             )
             Spacer(modifier = Modifier.height(12.dp))

@@ -18,7 +18,7 @@ import com.vaanilink.ai.ui.components.LinkDistributionChart
 import com.vaanilink.ai.ui.components.ModelPerformanceComparisonChart
 import com.vaanilink.ai.ui.theme.RoyalBlue
 import com.vaanilink.ai.ui.theme.VaaniLinkTheme
-import com.vaanilink.ai.ui.theme.VioletAccent
+import com.vaanilink.ai.ui.theme.SteelBlue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -63,7 +63,7 @@ class AnalyticsChartsUiTest {
                     HorizontalComparisonBarChart(
                         entries = listOf(
                             ChartBarEntry("Fixed Bluetooth", 100.0, "100.0%", RoyalBlue),
-                            ChartBarEntry("Fixed Wi-Fi Direct", 92.0, "92.0%", VioletAccent)
+                            ChartBarEntry("Fixed Wi-Fi Direct", 92.0, "92.0%", SteelBlue)
                         ),
                         fixedMaxValue = 100.0,
                         emptyMessage = "Empty"

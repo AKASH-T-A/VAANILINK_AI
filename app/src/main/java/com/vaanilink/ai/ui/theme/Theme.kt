@@ -8,13 +8,13 @@ import androidx.compose.runtime.Composable
 import com.vaanilink.ai.domain.model.ThemeMode
 
 private val LightColors = lightColorScheme(
-    primary = RoyalBlue,
+    primary = NavyPrimary,
     onPrimary = PureWhite,
     primaryContainer = RoyalBlueLight,
     onPrimaryContainer = NavyDeep,
-    secondary = VioletAccent,
+    secondary = RoyalBlue,
     onSecondary = PureWhite,
-    secondaryContainer = VioletLight,
+    secondaryContainer = MistBlue,
     onSecondaryContainer = NavyDeep,
     tertiary = NavyPrimary,
     onTertiary = PureWhite,
@@ -26,34 +26,38 @@ private val LightColors = lightColorScheme(
     onSurfaceVariant = SubtleGrey600,
     outline = SubtleGrey200,
     error = androidx.compose.ui.graphics.Color(0xFFB3261E),
-    onError = PureWhite
+    onError = PureWhite,
+    surfaceContainer = SubtleGrey50,
+    surfaceContainerHigh = MistBlue,
+    surfaceContainerHighest = RoyalBlueLight,
+    surfaceTint = NavyPrimary
 )
 
 private val DarkColors = darkColorScheme(
-    primary = RoyalBlueSoft,
-    onPrimary = NavyDeep,
+    primary = IceBlue,
+    onPrimary = InkSurface,
     primaryContainer = NavyContainer,
     onPrimaryContainer = PureWhite,
-    secondary = VioletSoft,
+    secondary = SilverBlue,
     onSecondary = NavyDeep,
-    secondaryContainer = ColorTokens.DarkVioletContainer,
+    secondaryContainer = NavySurface,
     onSecondaryContainer = PureWhite,
     tertiary = RoyalBlueBright,
     onTertiary = PureWhite,
     background = DarkBackground,
     onBackground = PureWhite,
-    surface = NavyDeep,
+    surface = InkSurface,
     onSurface = PureWhite,
-    surfaceVariant = NavySurface,
+    surfaceVariant = SlateSurface,
     onSurfaceVariant = SubtleGrey400,
-    outline = SubtleGrey800,
+    outline = androidx.compose.ui.graphics.Color(0xFF384B63),
     error = androidx.compose.ui.graphics.Color(0xFFFFB4AB),
-    onError = PureWhite
+    onError = DarkBackground,
+    surfaceContainer = InkSurface,
+    surfaceContainerHigh = SlateSurface,
+    surfaceContainerHighest = NavySurface,
+    surfaceTint = IceBlue
 )
-
-private object ColorTokens {
-    val DarkVioletContainer = androidx.compose.ui.graphics.Color(0xFF3B1F73)
-}
 
 @Composable
 fun VaaniLinkTheme(

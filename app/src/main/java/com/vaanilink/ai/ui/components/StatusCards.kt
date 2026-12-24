@@ -47,9 +47,12 @@ fun VaaniCard(
     content: @Composable ColumnScope.() -> Unit
 ) {
     Card(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().respondToPointer(card = true),
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = containerColor.compositeOver(MaterialTheme.colorScheme.surface)),
+        colors = CardDefaults.cardColors(
+            containerColor = containerColor.compositeOver(MaterialTheme.colorScheme.surface).copy(alpha = .92f),
+            contentColor = MaterialTheme.colorScheme.onSurface
+        ),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
@@ -109,7 +112,7 @@ fun SectionHeader(
     modifier: Modifier = Modifier,
     subtitle: String? = null
 ) {
-    Column(modifier = modifier.fillMaxWidth()) {
+    Column(modifier = modifier.fillMaxWidth().reveal()) {
         Text(
             text = title,
             style = MaterialTheme.typography.headlineMedium,

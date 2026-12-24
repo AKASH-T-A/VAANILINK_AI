@@ -44,6 +44,8 @@ class WifiDirectDiscovery(
 
     private var discoveryStartedAtMs: Long? = null
     private var receiverRegistered = false
+    private var scanGeneration = 0L
+    private var accepted = false
 
     private val receiver = object : BroadcastReceiver() {
         @SuppressLint("MissingPermission")
@@ -67,9 +69,13 @@ class WifiDirectDiscovery(
                         WifiP2pManager.EXTRA_DISCOVERY_STATE,
                         WifiP2pManager.WIFI_P2P_DISCOVERY_STOPPED
                     )
-                    _isDiscovering.value =
-                        discoveryState == WifiP2pManager.WIFI_P2P_DISCOVERY_STARTED
-                    if (_isDiscovering.value) refreshPeers()
+                    if (!_isDiscovering.value || !accepted) return
+                    if (discoveryState == WifiP2pManager.WIFI_P2P_DISCOVERY_STARTED) {
+                        refreshPeers()
+                    } else {
+                        _isDiscovering.value = false
+                        discoveryStartedAtMs = null
+                    }
                 }
                 WifiP2pManager.WIFI_P2P_PEERS_CHANGED_ACTION -> {
                     refreshPeers()
@@ -121,12 +127,17 @@ class WifiDirectDiscovery(
 
     @SuppressLint("MissingPermission")
     private fun refreshPeers() {
+        if (!_isDiscovering.value || !accepted) return
+        val generation = scanGeneration
         val manager = managerProvider()
         val channel = channelProvider()
         if (manager != null && channel != null && hasDiscoveryPermission()) {
             try {
                 manager.requestPeers(channel) { peerList ->
-                    val list = peerList.deviceList.map { device ->
+                    if (generation != scanGeneration || !_isDiscovering.value) return@requestPeers
+                    val list = peerList.deviceList.filter {
+                        !it.deviceAddress.isNullOrBlank() && it.status != WifiP2pDevice.UNAVAILABLE
+                    }.map { device ->
                         device.toDomainModel()
                     }
                     if (list.isNotEmpty()) {
@@ -183,16 +194,22 @@ class WifiDirectDiscovery(
         }
 
         return try {
+            val generation = ++scanGeneration
+            accepted = false
+            clearPeers()
             discoveryStartedAtMs = SystemClock.elapsedRealtime()
             _isDiscovering.value = true
             manager.discoverPeers(
                 channel,
                 object : WifiP2pManager.ActionListener {
                     override fun onSuccess() {
+                        if (generation != scanGeneration || !_isDiscovering.value) return
+                        accepted = true
                         refreshPeers()
                     }
 
                     override fun onFailure(reasonCode: Int) {
+                        if (generation != scanGeneration || !_isDiscovering.value) return
                         _isDiscovering.value = false
                         discoveryStartedAtMs = null
                         onError("Wi-Fi Direct scan failed (${reasonLabel(reasonCode)}). " +
@@ -210,6 +227,9 @@ class WifiDirectDiscovery(
     }
 
     fun stopDiscovery() {
+        scanGeneration++
+        accepted = false
+        discoveryStartedAtMs = null
         if (!_isDiscovering.value) return
         val manager = managerProvider()
         val channel = channelProvider()
@@ -250,7 +270,7 @@ class WifiDirectDiscovery(
         }
         return DiscoveredDevice(
             id = deviceAddress,
-            name = deviceName.ifBlank { "Wi-Fi Peer ($deviceAddress)" },
+            name = deviceName.orEmpty().ifBlank { "Wi-Fi Peer ($deviceAddress)" },
             address = deviceAddress,
             transport = TransportType.WIFI_DIRECT,
             isLiveNearby = true,

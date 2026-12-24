@@ -23,7 +23,7 @@ class SettingsRepository(private val context: Context) {
     val permissions: StateFlow<List<PermissionStatusItem>> = _permissions.asStateFlow()
 
     private fun loadSavedTheme(): ThemeMode {
-        val raw = prefs.getString("theme_mode", ThemeMode.SYSTEM.name)
+        val raw = prefs.getString("theme_mode", ThemeMode.DARK.name)
         return ThemeMode.entries.firstOrNull { it.name == raw } ?: ThemeMode.SYSTEM
     }
 

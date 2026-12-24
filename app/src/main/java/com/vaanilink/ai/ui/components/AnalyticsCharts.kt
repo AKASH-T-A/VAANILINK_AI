@@ -35,7 +35,7 @@ import com.vaanilink.ai.ui.theme.RoyalBlue
 import com.vaanilink.ai.ui.theme.RoyalBlueSoft
 import com.vaanilink.ai.ui.theme.StatusSuccess
 import com.vaanilink.ai.ui.theme.StatusWarning
-import com.vaanilink.ai.ui.theme.VioletAccent
+import com.vaanilink.ai.ui.theme.SteelBlue
 import java.util.Locale
 
 data class ChartBarEntry(
@@ -136,7 +136,7 @@ fun ModelPerformanceComparisonChart(
             verticalAlignment = Alignment.CenterVertically
         ) {
             LegendDot("Decision Tree", RoyalBlue)
-            LegendDot("Random Forest", VioletAccent)
+            LegendDot("Random Forest", SteelBlue)
         }
         Canvas(
             modifier = Modifier
@@ -162,7 +162,7 @@ fun ModelPerformanceComparisonChart(
                 }
                 if (scores.second != null) {
                     drawRoundRect(
-                        color = VioletAccent,
+                        color = SteelBlue,
                         topLeft = Offset(xStart + barWidth + 8f, size.height - rfVal * maxH),
                         size = Size(barWidth, rfVal * maxH),
                         cornerRadius = CornerRadius(10f, 10f)
@@ -219,7 +219,7 @@ fun LinkDistributionChart(
             }
             if (wifiFrac > 0f) {
                 drawRect(
-                    color = VioletAccent,
+                    color = SteelBlue,
                     topLeft = Offset(btWidth, 0f),
                     size = Size(size.width - btWidth, size.height)
                 )
@@ -235,7 +235,7 @@ fun LinkDistributionChart(
             )
             LegendDot(
                 "Wi-Fi Direct: ${distribution.wifiDirectCount} (${String.format(Locale.US, "%.1f%%", wifiFrac * 100f)})",
-                VioletAccent
+                SteelBlue
             )
         }
     }
@@ -288,7 +288,7 @@ fun ExperimentHistoryTrendChart(
                         (idx.toFloat() / (points.size - 1)) * (size.width - 24f) + 12f
                     }
                     val y = size.height - ((lat / maxLat).toFloat() * (size.height - 24f)) - 12f
-                    drawCircle(color = VioletAccent, radius = 9f, center = Offset(x, y))
+                    drawCircle(color = SteelBlue, radius = 9f, center = Offset(x, y))
                 }
             }
         }

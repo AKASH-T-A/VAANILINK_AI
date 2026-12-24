@@ -1,5 +1,9 @@
 package com.vaanilink.ai.ui.screens
 
+import com.vaanilink.ai.ui.components.respondToPointer
+import com.vaanilink.ai.ui.components.reveal
+import com.vaanilink.ai.ui.components.SignalOrb
+
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
@@ -128,7 +132,7 @@ fun MessagingScreen(
                 }
             }
             Column(Modifier.weight(1f)) {
-                Text(state.activePeerName ?: "Messages", style = MaterialTheme.typography.titleLarge,
+                Text(state.activePeerName ?: "Messages", Modifier.reveal(), style = MaterialTheme.typography.titleLarge,
                     maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 Text(if (state.activeTransport == TransportType.NONE) "No active connection"
                     else "Connected via ${state.activeTransport.displayName}",
@@ -177,16 +181,7 @@ fun MessagingScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    val reveal = remember { Animatable(0f) }
-                    LaunchedEffect(Unit) { reveal.animateTo(1f, tween(380)) }
-                    Box(Modifier.size(94.dp).graphicsLayer {
-                        scaleX = .8f + .2f * reveal.value
-                        scaleY = scaleX
-                        rotationZ = -10f * (1 - reveal.value)
-                    }.background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
-                        contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.Forum, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary)
-                    }
+                    SignalOrb(Modifier.size(145.dp).reveal(14), chat = true)
                     Text(if (offline) "Start a conversation" else "Ready to send",
                         style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
                     Text(if (offline) "Open VaaniLink on both phones, then connect using Bluetooth or Wi-Fi Direct."
@@ -194,7 +189,7 @@ fun MessagingScreen(
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center)
                     if (offline) {
-                        Button(onClick = onOpenDiscovery, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Button(onClick = onOpenDiscovery, modifier = Modifier.respondToPointer().heightIn(min = 48.dp)) {
                             Text("Find nearby devices")
                         }
                     }
@@ -244,6 +239,8 @@ fun MessagingScreen(
                 maxLines = 4,
                 shape = RoundedCornerShape(20.dp),
                 colors = OutlinedTextFieldDefaults.colors(
+                    disabledPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    disabledContainerColor = MaterialTheme.colorScheme.surface,
                     unfocusedContainerColor = MaterialTheme.colorScheme.surface,
                     focusedContainerColor = MaterialTheme.colorScheme.surface,
                     unfocusedBorderColor = MaterialTheme.colorScheme.outline
@@ -260,7 +257,7 @@ fun MessagingScreen(
                 },
                 enabled = canSend,
                 contentPadding = PaddingValues(horizontal = 14.dp),
-                modifier = Modifier.heightIn(min = 52.dp).graphicsLayer {
+                modifier = Modifier.heightIn(min = 52.dp).then(if (canSend) Modifier.respondToPointer() else Modifier).graphicsLayer {
                     scaleX = sendScale.value
                     scaleY = sendScale.value
                 }

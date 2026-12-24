@@ -19,7 +19,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.vaanilink.ai.ui.theme.RoyalBlueBright
-import com.vaanilink.ai.ui.theme.VioletBright
+import com.vaanilink.ai.ui.theme.OceanBlue
 
 @Composable
 fun VaaniLinkLogo(
@@ -44,7 +44,7 @@ fun VaaniLinkLogo(
         val radius = this.size.minDimension / 2f
 
         val ringBrush = Brush.linearGradient(
-            colors = listOf(RoyalBlueBright, VioletBright)
+            colors = listOf(RoyalBlueBright, OceanBlue)
         )
 
         // Outer wireless ripple
@@ -68,7 +68,7 @@ fun VaaniLinkLogo(
         // Inner filled core
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(VioletBright, RoyalBlueBright),
+                colors = listOf(OceanBlue, RoyalBlueBright),
                 center = center,
                 radius = radius * 0.44f
             ),
