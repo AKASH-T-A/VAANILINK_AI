@@ -102,6 +102,7 @@ class BluetoothManager(
         },
         onConnected = { socket, remoteName, remoteAddress, connectionTimeMs, roleLabel ->
             discovery.markConnectedDevice(remoteAddress, connected = true)
+            val session = java.util.UUID.randomUUID().toString()
             messageService.attachSocket(socket)
             _state.update { current ->
                 val matchedRssi = discovery.devices.value
@@ -112,6 +113,8 @@ class BluetoothManager(
                     connectedDeviceName = remoteName,
                     connectedDeviceAddress = remoteAddress,
                     roleLabel = roleLabel,
+                    sessionId = session,
+                    peerId = null,
                     statusMessage = "Connected to $remoteName ($roleLabel)",
                     metrics = current.metrics.copy(
                         isAvailable = true,
@@ -329,6 +332,13 @@ class BluetoothManager(
         handleDisconnect("Disconnected by user.")
     }
 
+    override fun identifyPeer(session: String, id: String) {
+        _state.update { current ->
+            if (current.sessionId == session && current.peerId == null) current.copy(peerId = id)
+            else current
+        }
+    }
+
     override suspend fun sendEncodedFrame(encodedFrame: String): Boolean {
         if (_state.value.connectionState != TransportConnectionState.CONNECTED) {
             return false
@@ -384,6 +394,8 @@ class BluetoothManager(
                     },
                     connectedDeviceName = null,
                     connectedDeviceAddress = null,
+                    sessionId = null,
+                    peerId = null,
                     roleLabel = null,
                     statusMessage = reason,
                     metrics = LinkMetricsSnapshot(

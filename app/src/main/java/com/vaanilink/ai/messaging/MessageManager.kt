@@ -10,6 +10,10 @@ import com.vaanilink.ai.transport.TransportEvent
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.collectLatest
+import com.vaanilink.ai.domain.model.TransportConnectionState
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -50,6 +54,7 @@ class MessageManager(
     private val localIdentityProvider: () -> Pair<String, String> = { "local-device" to "You" },
     private val onTransmissionTelemetry: (suspend (TransmissionTelemetryEvent) -> Unit)? = null
 ) {
+    private val peerPattern = Regex("vl-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
     private val sequenceCounter = AtomicLong(0L)
     private val lastDispatchMeta = ConcurrentHashMap<String, DispatchResult>()
     private val recoveryStates = ConcurrentHashMap<String, RecoveryTrackingState>()
@@ -73,7 +78,18 @@ class MessageManager(
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             manager.events.collect { event ->
                 when (event) {
-                    is TransportEvent.PacketReceived -> handleIncomingPacket(event.packet)
+                    is TransportEvent.PacketReceived -> {
+                        val packet = event.packet
+                        if (packet.transport != manager.transportType) return@collect
+                        val session = manager.state.value.sessionId
+                        if (session != null && packet.messageType == MessageType.PONG &&
+                            MessageProtocol.validate(packet) == MessageValidationResult.Valid &&
+                            packet.messageId == session && packet.receiverId == localIdentityProvider().first &&
+                            packet.content == "identity-v1" && peerPattern.matches(packet.senderId)
+                        ) {
+                            manager.identifyPeer(session, packet.senderId)
+                        } else handleIncomingPacket(packet)
+                    }
                     is TransportEvent.ErrorOccurred -> {
                         _errors.emit(when {
                             event.message.contains("permission", ignoreCase = true) -> "Allow nearby device access in Settings, then try again."
@@ -96,7 +112,22 @@ class MessageManager(
                 }
             }
         }
+        scope.launch {
+            manager.state.map { endpoint ->
+                endpoint.sessionId.takeIf { endpoint.connectionState == TransportConnectionState.CONNECTED }
+            }
+                .distinctUntilChanged().collectLatest { session ->
+                    if (session == null) return@collectLatest
+                    val (id, name) = localIdentityProvider()
+                    val ping = MessagePacket(session, id, "peer", name, "identity-v1",
+                        System.currentTimeMillis(), manager.transportType, MessageType.PING, 0)
+                    dispatcher.dispatch(ping)
+                    kotlinx.coroutines.delay(800)
+                    if (manager.state.value.peerId == null) dispatcher.dispatch(ping)
+                }
+        }
     }
+
 
     fun sendMessage(
         content: String,
@@ -122,7 +153,7 @@ class MessageManager(
         val packet = MessagePacket(
             messageId = messageId,
             senderId = localId,
-            receiverId = receiverId.ifBlank { "peer" },
+            receiverId = dispatcher.resolveRecipient(transport, receiverId.ifBlank { "peer" }),
             senderName = localName,
             content = trimmed,
             timestampMs = timestamp,
@@ -228,7 +259,7 @@ class MessageManager(
         }
 
         if (messageRepository.getMessage(packet.messageId)?.deliveryStatus == DeliveryStatus.DELIVERED) return
-        if (dispatcher.connectedPeerId(packet.transport) != packet.receiverId) {
+        if (dispatcher.isTransportConnected(packet.transport) && dispatcher.connectedPeerId(packet.transport) != packet.receiverId) {
             finalizePermanentFailure(packet, attempt, "NOT_SENT", "The connected phone changed. Reconnect the original recipient before retrying.")
             return
         }
@@ -357,8 +388,7 @@ class MessageManager(
             return false
         }
 
-        // Radio addresses are not interchangeable. Until a shared peer identity is
-        // established, only an exact recipient match permits alternate recovery.
+        // Match the peer across both links before forwarding a retry.
         if (packet.receiverId == "peer" || dispatcher.connectedPeerId(alternate) != packet.receiverId) return false
         state.alternateAttempted = true
         val note = "Recovering via ${alternate.displayName} ($reasonLabel)"
@@ -447,6 +477,9 @@ class MessageManager(
 
         when (packet.messageType) {
             MessageType.TEXT -> {
+                if (peerPattern.matches(packet.receiverId) && packet.receiverId != localIdentityProvider().first) return
+                val knownPeer = dispatcher.connectedPeerId(packet.transport)
+                if (peerPattern.matches(knownPeer) && knownPeer != packet.senderId) return
                 val chat = ChatMessage(
                     id = packet.messageId,
                     senderId = packet.senderId,
@@ -470,6 +503,7 @@ class MessageManager(
             }
             MessageType.ACK -> {
                 val outgoing = messageRepository.getMessage(packet.messageId) ?: return
+                if (peerPattern.matches(outgoing.receiverId) && packet.senderId != outgoing.receiverId) return
                 if (!outgoing.isOutgoing || packet.sequenceNumber != outgoing.sequenceNumber ||
                     packet.receiverId != outgoing.senderId) return
                 handleAckReceipt(packet.messageId, packet.transport)

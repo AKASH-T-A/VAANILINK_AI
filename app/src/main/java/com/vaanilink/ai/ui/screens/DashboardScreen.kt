@@ -17,8 +17,7 @@ import com.vaanilink.ai.ui.viewmodel.DashboardViewModel
 @Composable
 fun DashboardScreen(viewModel: DashboardViewModel, onNavigate: (String) -> Unit) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val messages by viewModel.recentMessages.collectAsStateWithLifecycle()
-    val recent = remember(messages) { messages.takeLast(3).asReversed() }
+    val recent by viewModel.recentChats.collectAsStateWithLifecycle()
     val peer = when (state.activeTransport) {
         TransportType.BLUETOOTH_CLASSIC -> state.bluetooth.connectedDeviceName
         TransportType.WIFI_DIRECT -> state.wifiDirect.connectedDeviceName
@@ -46,19 +45,29 @@ fun DashboardScreen(viewModel: DashboardViewModel, onNavigate: (String) -> Unit)
         }
         item {
             Button(
-                onClick = { onNavigate(if (peer != null) Screen.Messaging.route else Screen.Discovery.route) },
+                onClick = {
+                    viewModel.openChat(null)
+                    onNavigate(if (peer != null) Screen.Messaging.route else Screen.Discovery.route)
+                },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
             ) { Text("Send a message") }
         }
-        item { Text("Recent messages", style = MaterialTheme.typography.titleLarge) }
+        item { Text("Recent conversations", style = MaterialTheme.typography.titleLarge) }
         if (recent.isEmpty()) {
             item { Text("No messages yet. Connect to someone nearby to start a conversation.", style = MaterialTheme.typography.bodyLarge) }
         }
-        items(recent, key = { it.id }) { message ->
-            VaaniCard {
-                Text(if (message.isOutgoing) "You" else message.senderName, style = MaterialTheme.typography.titleMedium)
-                Text(message.content, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
-                if (message.isOutgoing) Text(message.deliveryStatus.label, style = MaterialTheme.typography.bodyMedium)
+        items(recent, key = { it.id }) { chat ->
+            val message = chat.latest ?: return@items
+            OutlinedCard(onClick = {
+                viewModel.openChat(chat.id)
+                onNavigate(Screen.Messaging.route)
+            }, modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(chat.name, style = MaterialTheme.typography.titleMedium)
+                    Text(message.content, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.bodyLarge)
+                    if (message.isOutgoing) Text(message.deliveryStatus.label, style = MaterialTheme.typography.bodyMedium)
+                }
             }
         }
         item {

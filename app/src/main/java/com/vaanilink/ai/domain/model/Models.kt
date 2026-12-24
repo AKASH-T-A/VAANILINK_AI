@@ -174,7 +174,15 @@ data class TransportEndpointState(
     val connectedDeviceName: String? = null,
     val connectedDeviceAddress: String? = null,
     val roleLabel: String? = null,
+    val sessionId: String? = null,
+    val peerId: String? = null,
     val statusMessage: String = "Not initialized",
     val discoveredDevices: List<DiscoveredDevice> = emptyList(),
     val metrics: LinkMetricsSnapshot = LinkMetricsSnapshot(transport = transport)
 )
+
+val TransportEndpointState.recipient: String
+    get() = peerId ?: connectedDeviceAddress ?: connectedDeviceName ?: "peer"
+
+val ChatMessage.conversationId: String
+    get() = if (isOutgoing) receiverId else senderId

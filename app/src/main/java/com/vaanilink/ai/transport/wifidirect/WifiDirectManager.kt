@@ -130,6 +130,7 @@ class WifiDirectManager(
                 ?: peerAddress
             val resolvedMacOrIp = resolvedGroupPeerAddress ?: peerAddress
             discovery.markConnectedDevice(resolvedGroupPeerAddress, connected = true)
+            val session = java.util.UUID.randomUUID().toString()
             messageService.attachSocket(socket)
             _state.update { current ->
                 current.copy(
@@ -138,6 +139,8 @@ class WifiDirectManager(
                     connectedDeviceName = connectedPeer,
                     connectedDeviceAddress = resolvedMacOrIp,
                     roleLabel = roleLabel,
+                    sessionId = session,
+                    peerId = null,
                     statusMessage = "Connected to $connectedPeer ($roleLabel)",
                     metrics = current.metrics.copy(
                         isAvailable = true,
@@ -320,6 +323,13 @@ class WifiDirectManager(
         handleGroupDisconnected("Disconnected from Wi-Fi Direct group.")
     }
 
+    override fun identifyPeer(session: String, id: String) {
+        _state.update { current ->
+            if (current.sessionId == session && current.peerId == null) current.copy(peerId = id)
+            else current
+        }
+    }
+
     override suspend fun sendEncodedFrame(encodedFrame: String): Boolean {
         if (_state.value.connectionState != TransportConnectionState.CONNECTED) {
             return false
@@ -382,6 +392,8 @@ class WifiDirectManager(
                     },
                     connectedDeviceName = null,
                     connectedDeviceAddress = null,
+                    sessionId = null,
+                    peerId = null,
                     roleLabel = null,
                     statusMessage = reason,
                     metrics = LinkMetricsSnapshot(

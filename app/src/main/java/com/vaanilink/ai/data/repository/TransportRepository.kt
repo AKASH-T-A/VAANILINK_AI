@@ -1,6 +1,8 @@
 package com.vaanilink.ai.data.repository
 
 import android.os.Build
+import com.vaanilink.ai.domain.model.recipient
+import com.vaanilink.ai.domain.model.conversationId
 import com.vaanilink.ai.adaptive.AdaptiveCommunicationEngine
 import com.vaanilink.ai.adaptive.AdaptiveSelectionResult
 import com.vaanilink.ai.adaptive.RecoveryRecord
@@ -60,7 +62,8 @@ class TransportRepository(
     private val wifiDirectManager: PeerTransportManager? = null,
     database: VaaniLinkDatabase? = null,
     private val telemetryRepository: TelemetryRepository? = database?.let { TelemetryRepository(it) },
-    val linkSelectionEngine: LinkSelectionEngine = LinkSelectionEngine()
+    val linkSelectionEngine: LinkSelectionEngine = LinkSelectionEngine(),
+    installationId: String? = null
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -169,7 +172,7 @@ class TransportRepository(
         acknowledgementManager = acknowledgementManager,
         localIdentityProvider = {
             val deviceLabel = Build.MODEL?.takeIf { it.isNotBlank() } ?: "Android Peer"
-            deviceLabel to deviceLabel
+            (installationId ?: deviceLabel) to deviceLabel
         },
         onTransmissionTelemetry = { event ->
             handleTransmissionTelemetry(event)
@@ -516,19 +519,37 @@ class TransportRepository(
         }
     }
 
-    fun sendMessage(text: String): Boolean {
+    private val _selectedChat = MutableStateFlow<String?>(null)
+    val selectedChat = _selectedChat.asStateFlow()
+
+    fun openChat(id: String?) {
+        _selectedChat.value = id
+    }
+
+    fun sendMessage(text: String, expectedPeer: String? = null): Boolean {
         val trimmed = text.trim()
         if (trimmed.isEmpty()) return false
 
         _lastError.value = null
-        val bt = bluetoothState.value
-        val wifi = wifiDirectState.value
+        val bt = rawBluetoothState.value
+        val wifi = rawWifiDirectState.value
         val payloadBytes = trimmed.toByteArray(Charsets.UTF_8).size.coerceAtLeast(1)
 
+        val recipient = expectedPeer ?: when (activeTransport.value) {
+            TransportType.BLUETOOTH_CLASSIC -> bt.recipient
+            TransportType.WIFI_DIRECT -> wifi.recipient
+            TransportType.NONE -> return false
+        }
+        fun forRecipient(endpoint: TransportEndpointState) =
+            if (endpoint.recipient == recipient) endpoint
+            else endpoint.copy(connectionState = TransportConnectionState.DISCONNECTED)
+
+        val eligibleBt = forRecipient(mergeTransmissionMeta(bt, latestBtTxMeta.value))
+        val eligibleWifi = forRecipient(mergeTransmissionMeta(wifi, latestWifiTxMeta.value))
         val selection = adaptiveEngine.selectLink(
             mode = _communicationMode.value,
-            bluetoothState = bt,
-            wifiDirectState = wifi,
+            bluetoothState = eligibleBt,
+            wifiDirectState = eligibleWifi,
             messageSizeBytes = payloadBytes
         )
 
@@ -539,11 +560,12 @@ class TransportRepository(
 
         val messageId = messageManager.sendMessage(
             content = trimmed,
+            receiverId = recipient,
             transport = selection.selectedTransport,
             allowAlternateRecovery = selection.allowAlternateRecovery
         )
         if (messageId != null) {
-            val decisionToLog = selection.mlDecision ?: linkSelectionEngine.evaluate(bt, wifi, payloadBytes)
+            val decisionToLog = selection.mlDecision ?: linkSelectionEngine.evaluate(eligibleBt, eligibleWifi, payloadBytes)
             scope.launch {
                 modelEvaluator.recordDecision(
                     decision = decisionToLog,
@@ -560,7 +582,14 @@ class TransportRepository(
         _lastError.value = null
         val allowRecovery = _communicationMode.value == CommunicationMode.ADAPTIVE_ML ||
             _communicationMode.value == CommunicationMode.RULE_BASED
-        val target = activeTransport.value.takeIf { it != TransportType.NONE }
+        val recipient = messageRepository.getMessage(messageId)?.conversationId ?: return
+        val target = listOf(activeTransport.value, TransportType.BLUETOOTH_CLASSIC, TransportType.WIFI_DIRECT)
+            .firstOrNull { (allowRecovery || it == activeTransport.value) &&
+                messageDispatcher.isTransportConnected(it) && messageDispatcher.connectedPeerId(it) == recipient }
+        if (target == null) {
+            _lastError.value = "Reconnect the original phone to retry this message."
+            return
+        }
         messageManager.retryFailedMessage(
             messageId = messageId,
             transportOverride = target,

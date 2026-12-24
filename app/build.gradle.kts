@@ -24,6 +24,12 @@ android {
     }
 
     buildTypes {
+        debug {
+            if (providers.gradleProperty("isolatedDeviceTest").isPresent) {
+                applicationIdSuffix = ".qa"
+                versionNameSuffix = "-qa"
+            }
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(
@@ -46,6 +52,9 @@ android {
         compose = true
         buildConfig = true
     }
+
+    // Only the instrumentation APK carries the model parity fixtures.
+    sourceSets.getByName("androidTest").assets.srcDir("src/test/resources")
 
     testOptions {
         unitTests.isIncludeAndroidResources = true

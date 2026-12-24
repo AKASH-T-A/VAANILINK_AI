@@ -59,6 +59,10 @@ class UnifiedMessagingTest {
         var telemetryCalls = 0
         var duringSend: (suspend (MessagePacket) -> Unit)? = null
 
+        override fun identifyPeer(session: String, id: String) {
+            if (mutableState.value.sessionId == session) mutableState.value = mutableState.value.copy(peerId = id)
+        }
+
         override fun refreshState() = Unit
         override fun startDiscovery() = Unit
         override fun stopDiscovery() = Unit
@@ -137,6 +141,60 @@ class UnifiedMessagingTest {
         manager.retryFailedMessage(id, TransportType.WIFI_DIRECT)
         advanceUntilIdle()
         assertTrue(wifi.outboundPackets.isEmpty())
+        scope.cancel()
+    }
+
+    @Test
+    fun sessionReplyBindsDifferentRadioAddressesAndRejectsStaleOrWrongPeer() = runTest {
+        val scope = CoroutineScope(SupervisorJob() + StandardTestDispatcher(testScheduler))
+        val bt = MockTransportDriver(TransportType.BLUETOOTH_CLASSIC)
+        val wifi = MockTransportDriver(TransportType.WIFI_DIRECT)
+        bt.mutableState.value = bt.state.value.copy(sessionId = "bt-session")
+        wifi.mutableState.value = wifi.state.value.copy(sessionId = "wifi-session", connectedDeviceAddress = "192.168.49.1")
+        val peer = "vl-00000000-0000-4000-8000-000000000001"
+        val repo = MessageRepository()
+        val manager = MessageManager(scope, repo, MessageDispatcher(bt, wifi), AcknowledgementManager(scope, 100, 0))
+        testScheduler.runCurrent()
+        for (driver in listOf(bt, wifi)) {
+            val ping = driver.outboundPackets.single()
+            assertEquals(MessageType.PING, ping.messageType)
+            val reply = ping.copy(senderId = peer, receiverId = ping.senderId, messageType = MessageType.PONG)
+            driver.mutableEvents.emit(TransportEvent.PacketReceived(reply.copy(messageId = "old")))
+            testScheduler.runCurrent()
+            assertEquals(null, driver.state.value.peerId)
+            driver.mutableEvents.emit(TransportEvent.PacketReceived(reply))
+            testScheduler.runCurrent()
+            assertEquals(peer, driver.state.value.peerId)
+        }
+        val id = manager.sendMessage("Across radios", bt.transportType, allowAlternateRecovery = true)!!
+        advanceTimeBy(101)
+        val retry = wifi.outboundPackets.last()
+        assertEquals(id, retry.messageId)
+        assertEquals(peer, retry.receiverId)
+        val ack = retry.copy(senderId = peer, receiverId = retry.senderId, messageType = MessageType.ACK, content = "ACK")
+        manager.handleIncomingPacket(ack.copy(senderId = "another-phone"))
+        assertEquals(DeliveryStatus.SENT, repo.getMessage(id)?.deliveryStatus)
+        manager.handleIncomingPacket(ack)
+        assertEquals(DeliveryStatus.DELIVERED, repo.getMessage(id)?.deliveryStatus)
+        val incoming = retry.copy(messageId = "response", senderId = peer, receiverId = retry.senderId)
+        manager.handleIncomingPacket(incoming)
+        val other = incoming.copy(messageId = "other", senderId = peer.dropLast(1) + "2")
+        manager.handleIncomingPacket(other)
+        assertEquals(null, repo.getMessage(other.messageId))
+        wifi.mutableState.value = wifi.state.value.copy(sessionId = "next-session", peerId = null)
+        testScheduler.runCurrent()
+        val nextPing = wifi.outboundPackets.last()
+        assertEquals("next-session", nextPing.messageId)
+        wifi.mutableEvents.emit(TransportEvent.PacketReceived(nextPing.copy(
+            senderId = other.senderId, receiverId = nextPing.senderId, messageType = MessageType.PONG
+        )))
+        testScheduler.runCurrent()
+        assertEquals(other.senderId, wifi.state.value.peerId)
+        manager.handleIncomingPacket(other)
+        val chats = com.vaanilink.ai.ui.viewmodel.conversations(repo.messages.value, emptyList())
+        assertEquals(2, chats.size)
+        assertEquals(2, chats.map { it.name }.distinct().size)
+        assertEquals("response", chats.single { it.id == peer }.latest?.id)
         scope.cancel()
     }
 

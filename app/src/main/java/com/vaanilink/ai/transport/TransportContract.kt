@@ -90,6 +90,7 @@ interface PeerTransportManager {
     val state: StateFlow<TransportEndpointState>
     val events: Flow<TransportEvent>
 
+    fun identifyPeer(session: String, id: String) = Unit
     fun refreshState()
     fun startDiscovery()
     fun stopDiscovery()

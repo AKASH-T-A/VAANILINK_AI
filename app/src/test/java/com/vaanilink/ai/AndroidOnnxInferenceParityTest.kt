@@ -105,9 +105,12 @@ class AndroidOnnxInferenceParityTest {
         val vectorsJson = classLoader.getResourceAsStream("ml_parity/parity_test_vectors.json")!!
             .bufferedReader().use { it.readText() }
 
-        val engine = LinkSelectionEngine()
+        val tree = com.vaanilink.ai.ml.DecisionTreeModel()
+        val forest = com.vaanilink.ai.ml.RandomForestModel()
+        val engine = LinkSelectionEngine(tree, forest)
         engine.loadModelsForTesting(configJson, dtBytes, rfBytes)
-        assertTrue(engine.isAnyModelLoaded)
+        assertTrue(tree.unavailableReason, tree.isLoaded)
+        assertTrue(forest.unavailableReason, forest.isLoaded)
 
         val vectors = JSONArray(vectorsJson)
         assertEquals(8, vectors.length())

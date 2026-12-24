@@ -3,6 +3,7 @@ package com.vaanilink.ai.messaging
 import com.vaanilink.ai.data.repository.NetworkPerformanceCalculator
 import com.vaanilink.ai.domain.model.TransportConnectionState
 import com.vaanilink.ai.domain.model.TransportType
+import com.vaanilink.ai.domain.model.recipient
 import com.vaanilink.ai.transport.PeerTransportManager
 
 data class DispatchResult(
@@ -30,7 +31,12 @@ class MessageDispatcher(
 
     fun connectedPeerId(transport: TransportType): String {
         val state = driverFor(transport)?.state?.value
-        return state?.connectedDeviceAddress ?: state?.connectedDeviceName ?: "peer"
+        return state?.recipient ?: "peer"
+    }
+
+    fun resolveRecipient(transport: TransportType, requested: String): String {
+        val endpoint = driverFor(transport)?.state?.value ?: return requested
+        return if (requested == endpoint.connectedDeviceAddress) endpoint.recipient else requested
     }
 
     fun connectedDrivers(): List<PeerTransportManager> {

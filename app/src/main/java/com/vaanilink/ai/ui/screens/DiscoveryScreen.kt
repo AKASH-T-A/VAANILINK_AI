@@ -258,7 +258,7 @@ fun DiscoveryScreen(
             )
         }
 
-        if (liveBtDevices.isEmpty()) {
+        if (liveBtDevices.isEmpty() && !isBtBusy && state.bluetooth.hardwareAvailability == HardwareAvailability.SUPPORTED_ENABLED) {
             item {
                 UnavailableStateBanner(
                     title = if (state.bluetooth.isDiscovering) {
@@ -330,7 +330,7 @@ fun DiscoveryScreen(
         item {
             Spacer(modifier = Modifier.height(4.dp))
             TransportSectionHeader(
-                title = "Wi-Fi Direct Peers",
+                title = "Wi-Fi Direct",
                 icon = Icons.Rounded.Wifi,
                 endpointState = state.wifiDirect,
                 onStartScan = { viewModel.startWifiDirectScan() },
@@ -349,10 +349,10 @@ fun DiscoveryScreen(
             )
         }
 
-        if (state.wifiDirect.discoveredDevices.isEmpty()) {
+        if (state.wifiDirect.discoveredDevices.isEmpty() && !isWifiBusy && state.wifiDirect.hardwareAvailability == HardwareAvailability.SUPPORTED_ENABLED) {
             item {
                 UnavailableStateBanner(
-                    title = "No Wi-Fi Direct devices found",
+                    title = if (state.wifiDirect.isDiscovering) "Searching nearby..." else "No Wi-Fi Direct devices found",
                     description = "Turn on Wi-Fi on both phones, then search again.",
                     icon = Icons.Rounded.Wifi
                 )
@@ -457,7 +457,7 @@ private fun TransportSectionHeader(
                             Spacer(modifier = Modifier.width(8.dp))
                             Text("Stop Scan")
                         } else {
-                            Text("Scan Peers")
+                            Text("Find nearby devices")
                         }
                     }
                     if (endpointState.hardwareAvailability == HardwareAvailability.SUPPORTED_ENABLED &&

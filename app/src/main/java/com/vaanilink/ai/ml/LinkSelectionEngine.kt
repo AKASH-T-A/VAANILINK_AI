@@ -54,14 +54,18 @@ class LinkSelectionEngine(
 
     fun initializeFromAssets(context: Context) {
         val loadedConfig = featureExtractor.loadConfigFromAssets(context)
-        if (loadedConfig != null) {
+        if (loadedConfig != null &&
+            loadedConfig.featureColumns == PreprocessingConfig.DEFAULT_FEATURE_COLUMNS &&
+            loadedConfig.classMapping.keys == setOf(0, 1) &&
+            loadedConfig.classMapping.values.toSet() == PreprocessingConfig.DEFAULT_CLASS_MAPPING.values.toSet()
+        ) {
             preprocessingConfig = loadedConfig
             decisionTreeModel.loadFromAssets(context, loadedConfig.modelVersion)
             randomForestModel.loadFromAssets(context, loadedConfig.modelVersion)
         } else {
             preprocessingConfig = PreprocessingConfig.defaultUnloaded()
-            decisionTreeModel.loadFromAssets(context, "unavailable")
-            randomForestModel.loadFromAssets(context, "unavailable")
+            decisionTreeModel.close()
+            randomForestModel.close()
         }
         _modelEpoch.value += 1
     }

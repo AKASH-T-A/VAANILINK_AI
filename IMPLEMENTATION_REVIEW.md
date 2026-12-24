@@ -31,7 +31,7 @@ Changed: `data/repository/SettingsRepository.kt`; `ui/navigation/Screen.kt`, `Va
 
 Home now prioritizes connection, sending and three actual recent messages. Main navigation has four labeled destinations: Home, Chats, Devices and Settings. Advanced screens remain reachable from Settings. Chat removes diagnostics, labels Send, preserves drafts with saveable state, clears drafts only when accepted, uses theme-aware bubble colors and distinguishes sent/unconfirmed from acknowledged delivery. Device controls and settings wrap more comfortably. Body text is 16-17sp, with system font scaling retained. Status text uses surface contrast rather than bright status colors. Card colors are composited over an opaque surface to avoid translucent shadow artifacts. System accessibility settings are linked directly. Home replaces the artificial splash as the start destination; existing splash source is preserved.
 
-Known limitation: recent messages are deliberately labeled as messages, not falsely presented as separate conversations. Stable per-peer conversations need a shared application identity rather than mixing Bluetooth addresses, Wi-Fi addresses and model names.
+The December 24 update adds a conversation picker and a preview of the latest message for each of the three most recent contacts. Older rows retain their original identifiers. Older phones using only radio addresses or model names can have separate histories.
 
 ### Performance and persistence
 
@@ -45,7 +45,7 @@ No schema version or migration was changed. Browsing history older than the rece
 
 Changed: `messaging/MessageManager.kt`, `AcknowledgementManager.kt`, `data/repository/TransportRepository.kt`.
 
-Transport event collection subscribes immediately; recent telemetry outcomes have a bounded replay buffer so fast ACKs are not missed by experiment listeners. ACK tracking is registered before dispatch; its timeout starts after successful writing. Acknowledged messages cannot regress to sent/failed. ACKs must match a pending transport; structured ACKs must also match sequence and receiver. Duplicate incoming frames are re-acknowledged. Retry and alternate dispatch require the same recipient identifier. This intentionally prevents unproven automatic switching between different radio addresses: a cross-radio shared-identity handshake is still needed for safe general failover. Fixed communication modes no longer advertise an unrelated link as active. Routine errors use actionable language.
+Transport event collection subscribes immediately; recent telemetry outcomes have a bounded replay buffer so fast ACKs are not missed by experiment listeners. ACK tracking is registered before dispatch; its timeout starts after successful writing. Acknowledged messages cannot regress to sent/failed. ACKs must match a pending transport; structured ACKs must also match sequence and receiver. Duplicate incoming frames are re-acknowledged. Retry and alternate dispatch require the same recipient identifier. The December 24 update uses a random installation ID exchanged by session-specific ping and pong frames. These IDs help route messages but provide no cryptographic authentication. Fixed communication modes no longer advertise an unrelated link as active. Routine errors use actionable language.
 
 These changes do not add peer authentication or encryption. ACK means receiver storage confirmation, not a read receipt. Direct communication requires a live nearby path. For an ACK received before socket write completion, send duration remains unavailable rather than reporting an invented zero.
 
@@ -61,16 +61,16 @@ Added regression coverage in `UnifiedMessagingTest.kt` and `RoomTelemetryAndCsvT
 
 Validation command: `gradlew.bat assembleDebug testDebugUnitTest lintDebug --offline --no-daemon --max-workers=2` with Android Studio JBR and the installed Android SDK. Python command: `VaaniLink_ML/.venv/Scripts/python.exe -m unittest discover -s tests -v` from the ML directory.
 
-The first successful full run passed 31 Android/JVM/Compose tests and lint with 0 errors / 30 warnings. All four Python tests passed. Test fixture training/parity results are not production model validation. Post-polish results are appended below.
+The December 23 run passed 31 Android/JVM/Compose tests and lint with 0 errors / 30 warnings. All four Python tests passed. Test fixture training/parity results are not production model validation. Post-polish results are appended below.
 
 Android 15 emulator smoke checks: debug APK installation and cold launch succeeded; all four main destinations opened; Home and disconnected Messages were visually inspected at normal and 200% system font scale. An emulator debug snapshot showed about 108 MiB PSS; this is not a low-end device benchmark or a before/after comparison. No physical-phone radio exchange was performed.
 
-Lint warnings: 22 dependency/update notices, three `Aligned16KB` native-library warnings, one API-specific attribute, one obsolete SDK/resource qualifier, one unused resource and two monochrome launcher icon warnings. The native-library alignment findings remain a release blocker for claiming 16KB-device compatibility.
+Lint warnings: 22 dependency/update notices, three `Aligned16KB` native-library warnings, one API-specific attribute, one obsolete SDK/resource qualifier, one unused resource and two monochrome launcher icon warnings. The native-library findings were addressed on December 24.
 
 ## Remaining release gates
 
 - Two physical Android phones: Bluetooth pairing/RFCOMM and Wi-Fi Direct owner/client connections, disconnect/reconnect, lost ACK, duplicate frames, process death and delivery persistence.
-- Cross-radio shared peer identity and per-peer conversation history.
+- Verify the new peer ID exchange on two physical phones across both radios and across reconnections.
 - Connection cancellation under blocking socket operations and OEM-specific radio lifecycle behavior.
 - Older-history browsing, background-delivery lifecycle policy and measured low-end memory/battery endurance.
 - TalkBack, 200% font scaling on all screens, landscape and keyboard checks across supported Android versions.
@@ -78,3 +78,20 @@ Lint warnings: 22 dependency/update notices, three `Aligned16KB` native-library 
 - Resolve any native-library compatibility findings before claiming release readiness.
 
 The application is not yet certified production-ready or physically verified for two-phone messaging.
+
+## December 24 follow-up
+
+- The local Gradle 9.7.1 wrapper failed during Android plugin initialization. Restored Gradle 8.14.3 in gradle/wrapper/gradle-wrapper.properties to work with AGP 8.13.2.
+- VaaniLinkApp, Models, both transport managers, TransportContract, MessageDispatcher, MessageManager and TransportRepository now exchange a per-installation ID on each socket. A delayed reply must match the session. Android backup rules exclude the ID. Adaptive sends filter links by recipient. ACKs for identified peers must match that ID. Older clients retain legacy behavior. A phone without a shared ID can have separate entries on different radios.
+- DashboardScreen, MessagingScreen and their ViewModels group the most recent 500 messages by remote ID, disambiguate duplicate names and bind drafts to recipients. DiscoveryScreen hides empty search results until scanning is available. No database rows are rewritten to infer identities.
+- gradle/libs.versions.toml uses ONNX Runtime 1.23.2 on Android. Windows JVM tests use 1.20.0 because DLL initialization failed for 1.22.0 and 1.23.2. LinkSelectionEngine requires matching feature and label metadata. The Android test APK includes the eight vectors and model fixtures. The main APK contains no ONNX model assets.
+- UnifiedMessagingTest checks different addresses, a stale session reply, a wrong sender, and same-name phones. AndroidOnnxInferenceParityTest reports initialization failures for each model. NativeModelParityTest compares both models against all eight vectors on Android. NavigationTest exercises the four main tabs from a disconnected state.
+- app/build.gradle.kts supports -PisolatedDeviceTest for a separate debug application ID when an existing installation has a different signing key.
+
+### Verification on December 24
+
+The debug build and Android instrumentation APK compiled. All 32 JVM tests passed with zero skips. Android lint reported 0 errors and 27 warnings. The 64-bit native libraries showed 16 KB load segment alignment and zipalign passed with -P 16. Execution on a 16 KB page-size device remains unverified.
+
+The Android 16 emulator passed NativeModelParityTest and NavigationTest. Navigation passed again at 200% font size. The physical Android 16 ARM64 phone passed NativeModelParityTest using the isolated package. Its navigation run found no Compose hierarchy while the lock screen was showing. Both temporary QA packages were removed after testing. The existing app uses a different signing key, so the standard debug APK cannot update it directly.
+
+The build/qa directory contains VaaniLink-debug.apk and VaaniLink-device-test.apk. The latter has the .qa suffix and separate storage for side-by-side testing. Two-phone discovery, pairing, delivery, radio failover and low-end endurance remain open. Training data is still empty, so live selection uses the rule fallback.

@@ -48,7 +48,11 @@ class DashboardViewModel(
         )
     )
 
-    val recentMessages = repository.messages
+    val recentChats = combine(repository.messages, repository.bluetoothState, repository.wifiDirectState) { messages, bt, wifi ->
+        conversations(messages, listOf(bt, wifi)).filter { it.latest != null }.take(3)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun openChat(id: String?) = repository.openChat(id)
 
     fun refresh() = repository.refreshAllTransports()
 }

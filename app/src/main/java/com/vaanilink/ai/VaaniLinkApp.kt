@@ -1,6 +1,7 @@
 package com.vaanilink.ai
 
 import android.app.Application
+import androidx.core.content.edit
 import android.os.Environment
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -35,7 +36,13 @@ class AppContainer(application: Application) {
     val linkSelectionEngine = LinkSelectionEngine()
     val bluetoothManager = BluetoothManager(appContext)
     val wifiDirectManager = WifiDirectManager(appContext)
+    private val installationId = appContext.getSharedPreferences("identity", 0).let { preferences ->
+        preferences.getString("id", null) ?: "vl-${java.util.UUID.randomUUID()}".also {
+            preferences.edit { putString("id", it) }
+        }
+    }
     val transportRepository = TransportRepository(
+        installationId = installationId,
         bluetoothManager = bluetoothManager,
         wifiDirectManager = wifiDirectManager,
         database = database,

@@ -38,6 +38,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -65,10 +66,36 @@ fun MessagingScreen(
     onOpenDiscovery: () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    var messageInput by rememberSaveable { mutableStateOf("") }
+    var draftPeer by rememberSaveable { mutableStateOf<String?>(null) }
+    var draft by rememberSaveable { mutableStateOf("") }
+    val messageInput = if (draftPeer == state.recipient) draft else ""
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    if (choosing) {
+        AlertDialog(
+            onDismissRequest = { choosing = false },
+            title = { Text("Conversations") },
+            text = {
+                LazyColumn {
+                    items(state.chats, key = { it.id }) { chat ->
+                        TextButton(onClick = {
+                            viewModel.openChat(chat.id)
+                            choosing = false
+                        }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                            Column(Modifier.fillMaxWidth()) {
+                                Text(chat.name, style = MaterialTheme.typography.titleMedium)
+                                Text(chat.latest?.content ?: "Start a conversation", maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { choosing = false }) { Text("Close") } }
+        )
+    }
     val listState = rememberLazyListState()
 
-    LaunchedEffect(state.messages.size) {
+    LaunchedEffect(state.messages.lastOrNull()?.id) {
         if (state.messages.isNotEmpty()) {
             listState.animateScrollToItem(state.messages.lastIndex)
         }
@@ -81,11 +108,16 @@ fun MessagingScreen(
             .padding(16.dp)
     ) {
         SectionHeader(
-            title = "Messages",
-            subtitle = state.activePeerName?.let {
-                "Connected to $it via ${state.activeTransport.displayName}"
-            } ?: "Connect to a nearby phone to send messages"
+            title = state.activePeerName ?: "Messages",
+            subtitle = if (state.activeTransport == TransportType.NONE) "Connect to a nearby phone to send messages"
+                else "Connected via ${state.activeTransport.displayName}"
         )
+        if (state.chats.size > 1) {
+            TextButton(onClick = { choosing = true }) { Text("Choose conversation") }
+        }
+        if (state.messages.isNotEmpty() && state.activeTransport == TransportType.NONE) {
+            TextButton(onClick = onOpenDiscovery) { Text("Find nearby devices") }
+        }
 
         state.errorMessage?.let { error ->
             Spacer(modifier = Modifier.height(8.dp))
@@ -165,7 +197,11 @@ fun MessagingScreen(
         ) {
             OutlinedTextField(
                 value = messageInput,
-                onValueChange = { messageInput = it },
+                onValueChange = {
+                    state.recipient?.let(viewModel::openChat)
+                    draftPeer = state.recipient
+                    draft = it
+                },
                 modifier = Modifier.weight(1f),
                 placeholder = {
                     Text(
@@ -182,7 +218,8 @@ fun MessagingScreen(
             )
             Button(
                 onClick = {
-                    if (viewModel.sendMessage(messageInput)) messageInput = ""
+                    val recipient = state.recipient ?: return@Button
+                    if (viewModel.sendMessage(messageInput, recipient)) draft = ""
                 },
                 enabled = state.activeTransport != TransportType.NONE && messageInput.isNotBlank(),
                 modifier = Modifier.heightIn(min = 48.dp)
