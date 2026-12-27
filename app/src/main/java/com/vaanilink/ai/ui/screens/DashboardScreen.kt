@@ -28,7 +28,7 @@ import com.vaanilink.ai.ui.navigation.Screen
 import com.vaanilink.ai.ui.viewmodel.DashboardViewModel
 
 @Composable
-fun DashboardScreen(viewModel: DashboardViewModel, onNavigate: (String) -> Unit) {
+fun DashboardScreen(viewModel: DashboardViewModel, hasSos: Boolean = false, onNavigate: (String) -> Unit) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val recent by viewModel.recentChats.collectAsStateWithLifecycle()
     val connected = state.activeTransport != TransportType.NONE
@@ -56,6 +56,10 @@ fun DashboardScreen(viewModel: DashboardViewModel, onNavigate: (String) -> Unit)
                 }
             }
             Spacer(Modifier.height(18.dp))
+            com.vaanilink.ai.sos.SosButton(if (hasSos) "SOS  /  View alert" else "SOS  /  Emergency help") {
+                onNavigate(Screen.Sos.route)
+            }
+            Spacer(Modifier.height(14.dp))
             AnimatedVisibility(visible = help) {
                 Column(Modifier.padding(bottom = 14.dp).frostedPanel().padding(16.dp)) {
                     Text("How to connect", style = type.titleLarge)

@@ -128,7 +128,7 @@ class WifiDirectManager(
                 ?: peerAddress
             val resolvedMacOrIp = resolvedGroupPeerAddress ?: peerAddress
             val session = java.util.UUID.randomUUID().toString()
-            messageService.attachSocket(socket)
+            messageService.attachSocket(socket, session)
             _state.update { current ->
                 current.copy(
                     connectionState = TransportConnectionState.CONNECTED,
@@ -337,6 +337,8 @@ class WifiDirectManager(
             else current
         }
     }
+
+    override suspend fun sendOnSession(key: String, frame: String) = messageService.sendOnSession(key, frame)
 
     override suspend fun sendEncodedFrame(encodedFrame: String): Boolean {
         if (_state.value.connectionState != TransportConnectionState.CONNECTED) {

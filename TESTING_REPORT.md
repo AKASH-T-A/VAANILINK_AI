@@ -99,3 +99,7 @@ During the complete Phase 11 QA audit (lifecycle, sockets, threading, Room migra
 1. **Zero Attached Physical Devices**: `adb.exe devices -l` returned `0` devices, so live RFCOMM pairing/sockets, Wi-Fi Direct group owner negotiation (`ServerSocket` / `Socket` across OEM Wi-Fi chipsets), over-the-air ACK latency/RSSI telemetry, and real CSV collection remain unverified on hardware.
 2. **Production ONNX Weights Pending Real Dataset**: `app/src/main/assets/ml/` deliberately has no synthetic `.onnx` files; once physical two-phone experiments export `vaanilink_ml_dataset_*.csv` into `VaaniLink_ML/data/raw/` and `python run_pipeline.py` completes, copy `decision_tree.onnx`, `random_forest.onnx`, and `model_metadata.json` into `app/src/main/assets/ml/`.
 3. **16 KB Native Page Alignment Notice**: Upstream `com.microsoft.onnxruntime:onnxruntime-android:1.20.0` triggers a Lint `Aligned16KB` warning for `libonnxruntime4j_jni.so` (upgrading to newer `1.32.0` was previously avoided because JVM unit tests crashed against JBR 21's `msvcp140.dll 14.29`; target devices running Android 15 16KB-page kernels should verify native library compatibility).
+
+## Emergency SOS follow-up
+
+See [SOS verification results and pending physical tests](SOS_TEST_REPORT.md).

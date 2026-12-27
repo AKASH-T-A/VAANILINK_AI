@@ -42,7 +42,7 @@ import kotlin.io.path.createTempDirectory
 class RoomMigrationAndLifecycleQaTest {
 
     @Test
-    fun roomMigrationsFromVersion1To4PreserveDataAndValidateSchema() = runBlocking {
+    fun roomMigrationsFromVersion1To5PreserveDataAndValidateSchema() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val tempDir = createTempDirectory("vaanilink_migration_qa").toFile()
         val dbFile = tempDir.resolve("migration_qa.db")
@@ -192,12 +192,13 @@ class RoomMigrationAndLifecycleQaTest {
             .addMigrations(
                 VaaniLinkDatabase.MIGRATION_1_2,
                 VaaniLinkDatabase.MIGRATION_2_3,
-                VaaniLinkDatabase.MIGRATION_3_4
+                VaaniLinkDatabase.MIGRATION_3_4, VaaniLinkDatabase.MIGRATION_4_5
             )
             .allowMainThreadQueries()
             .build()
 
         try {
+            assertTrue(migratedDb.emergencyDao().history().first().isEmpty())
             val messages = migratedDb.messageDao().observeAll().first()
             assertEquals(1, messages.size)
             assertEquals("legacy-m1", messages.first().messageId)
@@ -336,7 +337,7 @@ class RoomMigrationAndLifecycleQaTest {
         val primaryRoutes = com.vaanilink.ai.ui.navigation.Screen.primaryTabs.map { it.route }
         val allRoutes = com.vaanilink.ai.ui.navigation.Screen.allScreens.map { it.route }
         assertEquals(listOf("dashboard", "messaging", "discovery", "settings"), primaryRoutes)
-        assertEquals(8, allRoutes.distinct().size)
+        assertEquals(11, allRoutes.distinct().size)
         assertTrue(allRoutes.containsAll(primaryRoutes))
     }
 }

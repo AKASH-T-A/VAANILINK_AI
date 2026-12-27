@@ -68,6 +68,10 @@ fun SettingsScreen(
     ) {
         item {
             SectionHeader("Settings")
+            androidx.compose.material3.OutlinedButton(onClick = { onNavigate(Screen.Contacts.route) },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                Text("Emergency contacts")
+            }
         }
         item {
             SettingsGroup {

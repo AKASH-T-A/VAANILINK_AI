@@ -97,6 +97,7 @@ interface PeerTransportManager {
     fun pairAndConnect(device: DiscoveredDevice) = connect(device)
     fun connect(device: DiscoveredDevice)
     fun disconnect()
+    suspend fun sendOnSession(key: String, frame: String): Boolean = false
     suspend fun sendEncodedFrame(encodedFrame: String): Boolean
     suspend fun sendTextMessage(messageId: String, text: String): Boolean
     fun recordAckTelemetry(latencyMs: Long, throughputKbps: Double)

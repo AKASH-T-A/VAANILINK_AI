@@ -30,17 +30,19 @@ class BluetoothMessageService(
         onDisconnected = onDisconnected
     )
 
-    fun attachSocket(bluetoothSocket: BluetoothSocket) {
+    fun attachSocket(bluetoothSocket: BluetoothSocket, key: String) {
         try {
             val input = bluetoothSocket.inputStream
             val output = bluetoothSocket.outputStream
-            session.attach(input, output) {
+            session.attach(input, output, key) {
                 runCatching { bluetoothSocket.close() }
             }
         } catch (ioe: IOException) {
             onDisconnected("Failed to open Bluetooth streams: ${ioe.message}")
         }
     }
+
+    suspend fun sendOnSession(key: String, frame: String) = session.writeLine(frame, key)
 
     suspend fun sendEncodedFrame(encodedFrame: String): Boolean {
         return session.writeLine(encodedFrame)

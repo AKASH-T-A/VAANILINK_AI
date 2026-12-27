@@ -123,18 +123,19 @@ class FramedStreamSession(
 ) {
     private val writeMutex = Mutex()
     private var inputStream: InputStream? = null
-    private var outputStream: OutputStream? = null
+    @Volatile private var outputStream: Pair<String?, OutputStream>? = null
     private var readerJob: Job? = null
     private var closeHook: (() -> Unit)? = null
 
     fun attach(
         input: InputStream,
         output: OutputStream,
+        sessionKey: String? = null,
         onCloseSocket: () -> Unit
     ) {
         detach()
         inputStream = input
-        outputStream = output
+        outputStream = sessionKey to output
         closeHook = onCloseSocket
 
         readerJob = scope.launch(Dispatchers.IO) {
@@ -157,8 +158,9 @@ class FramedStreamSession(
         }
     }
 
-    suspend fun writeLine(encodedFrame: String): Boolean = withContext(Dispatchers.IO) {
-        val out = outputStream ?: return@withContext false
+    suspend fun writeLine(encodedFrame: String, expectedSession: String? = null): Boolean = withContext(Dispatchers.IO) {
+        val (key, out) = outputStream ?: return@withContext false
+        if (expectedSession != null && key != expectedSession) return@withContext false
         writeMutex.withLock {
             try {
                 out.write((encodedFrame + "\n").toByteArray(Charsets.UTF_8))
@@ -175,7 +177,7 @@ class FramedStreamSession(
         readerJob?.cancel()
         readerJob = null
         runCatching { inputStream?.close() }
-        runCatching { outputStream?.close() }
+        runCatching { outputStream?.second?.close() }
         runCatching { closeHook?.invoke() }
         inputStream = null
         outputStream = null

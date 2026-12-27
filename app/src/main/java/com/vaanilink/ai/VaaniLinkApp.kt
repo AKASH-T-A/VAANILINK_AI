@@ -1,5 +1,7 @@
 package com.vaanilink.ai
 
+import com.vaanilink.ai.sos.*
+
 import android.app.Application
 import androidx.core.content.edit
 import android.os.Environment
@@ -49,6 +51,11 @@ class AppContainer(application: Application) {
         telemetryRepository = telemetryRepository,
         linkSelectionEngine = linkSelectionEngine
     )
+
+    val sos = SosCoordinator(appScope, database.emergencyDao(), installationId,
+        listOf(bluetoothManager, wifiDirectManager), transportRepository.activeTransport) { alert ->
+        runCatching { appContext.showSos(alert) }
+    }
 
     init {
         appScope.launch {

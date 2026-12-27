@@ -1,3 +1,4 @@
 <full-backup-content>
     <exclude domain="sharedpref" path="identity.xml" />
+    <exclude domain="database" path="." />
 </full-backup-content>

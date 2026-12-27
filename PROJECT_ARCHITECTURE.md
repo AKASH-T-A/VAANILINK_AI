@@ -7,7 +7,7 @@
 - **Language**: Kotlin `2.1.21` (JVM 17)
 - **UI**: Jetpack Compose (BOM `2025.05.00`), Material 3, Material Icons Extended, Navigation Compose `2.9.0`
 - **Architecture**: MVVM + Repository + Transport Driver Contract (`PeerTransportManager`)
-- **Persistence**: Room `2.7.2` (KSP `2.1.21-2.0.2`) with 7 entities (`vaanilink_ai.db` v4 with `MIGRATION_1_2`, `MIGRATION_2_3`, `MIGRATION_3_4`)
+- **Persistence**: Room `2.7.2` (KSP `2.1.21-2.0.2`) with 9 entities (`vaanilink_ai.db` v5 with `MIGRATION_1_2`, `MIGRATION_2_3`, `MIGRATION_3_4`, `MIGRATION_4_5`)
 - **On-Device ML**: ONNX Runtime Android `1.20.0` (`ai.onnxruntime`) executing local Decision Tree & Random Forest `.onnx` graphs without internet connectivity
 - **Concurrency**: Kotlin Coroutines `1.10.2` (`StateFlow`, `SharedFlow`, `Dispatchers.IO`)
 - **SDK Configuration**: `minSdk = 26`, `targetSdk = 36`, `compileSdk = 36 (minorApiLevel = 1)`
@@ -91,3 +91,30 @@ Separate Python `3.12` project consuming `vaanilink_ml_dataset_*.csv` exported f
 - `app/src/main/assets/ml/` intentionally ships **without** synthetic `.onnx` weights until real two-device experiment CSVs are trained in `VaaniLink_ML/`.
 - While `.onnx` assets are absent, `LinkSelectionEngine` honestly marks ML as unavailable and activates the labelled `Rule-Based Fallback`.
 - Once real `decision_tree.onnx`, `random_forest.onnx`, and `model_metadata.json` are placed in `app/src/main/assets/ml/`, on-device ONNX Runtime inference activates automatically across `AdaptiveLinkScreen`, `MlAnalyticsScreen`, and `ExperimentMode.ADAPTIVE_ML`.
+
+## Emergency SOS
+
+```mermaid
+flowchart TD
+    H[Home SOS] --> U[Confirm and monitor]
+    U --> D[Existing discovery screen]
+    D --> R[Bluetooth Classic or Wi-Fi Direct]
+    U --> S[App-scoped SosCoordinator]
+    G[Optional one-shot location] --> U
+    A[Adaptive link choice] --> S
+    S <--> L[(Room 5 alerts and contacts)]
+    C[Settings contacts and local practice] --> S
+    S --> F[Session-bound CONTROL frames]
+    F --> R
+    R --> P[Remote coordinator checks target and identity]
+    P --> B[(Insert once in receiver Room)]
+    B --> N[In-app alert and high importance notification]
+    B --> K[STORED receipt]
+    K --> S
+```
+
+The existing identity exchange supplies the installation ID. SOS1 HELLO and READY bind capability to the current socket session. A connected phone must pass that check and be chosen explicitly. The adaptive choice ranks eligible links to that recipient only. No message is broadcast. A fresh UUID identifies each alert. A per-alert token occupies the existing sequence field. The receiver checks the frame type, link, sender, recipient, UUID, message, coordinates and token. Only a matching STORED response can acknowledge a pending attempt. A duplicate with matching payload gets a repeat receipt without another notification.
+
+Each round allows two attempts, preferring a different eligible link on retry. Each socket write and each receipt wait has a five-second deadline. A manual retry reuses the original payload and ID, with six total attempts per alert. A timeout cannot retract bytes already handed to Android. Cancel stops local retries and sends a best-effort cancellation to reachable matching peers. Interrupted sends become unknown on process restart and are never replayed automatically.
+
+Room migration 4 to 5 adds emergency_alerts and emergency_contacts. The entire database, including chat and telemetry, is excluded from Android cloud backup and device transfer because the tables share a file. App-private storage does not imply separate database encryption. Peer identifiers and receipt tokens do not authenticate a person's identity or provide end-to-end encryption.

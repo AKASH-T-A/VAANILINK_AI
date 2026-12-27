@@ -39,7 +39,7 @@ private fun locationOn(context: Context) =
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun DiscoveryScreen(viewModel: DiscoveryViewModel, onRequestPermissions: () -> Unit, onOpenChat: () -> Unit) {
+fun DiscoveryScreen(viewModel: DiscoveryViewModel, onRequestPermissions: () -> Unit, onOpenChat: () -> Unit, forSos: Boolean = false) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
@@ -108,10 +108,10 @@ fun DiscoveryScreen(viewModel: DiscoveryViewModel, onRequestPermissions: () -> U
                         Text("Connected via " + radio.transport.displayName, style = MaterialTheme.typography.bodyMedium)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             ActionButton(onClick = {
-                                viewModel.openChat(radio.recipient)
+                                if (!forSos) viewModel.openChat(radio.recipient)
                                 onOpenChat()
                             }) {
-                                Text("Open chat")
+                                Text(if (forSos) "Return to SOS" else "Open chat")
                             }
                             TextButton(onClick = { viewModel.disconnect(radio.transport) }) {
                                 Text("Disconnect")

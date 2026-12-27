@@ -1,6 +1,8 @@
 package com.vaanilink.ai.ui.navigation
 
 import androidx.compose.animation.*
+import com.vaanilink.ai.sos.*
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.graphics.graphicsLayer
@@ -56,6 +58,7 @@ import com.vaanilink.ai.ui.viewmodel.SettingsViewModel
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VaaniLinkNavHost(
+    sos: SosCoordinator,
     viewModelFactory: ViewModelProvider.Factory,
     onRequestPermissions: (List<String>) -> Unit,
     requiredPermissions: () -> List<String>
@@ -66,6 +69,8 @@ fun VaaniLinkNavHost(
     val isPrimaryTab = Screen.primaryTabs.any { it.route == currentRoute }
     val currentScreen = Screen.allScreens.firstOrNull { it.route == currentRoute }
 
+    SosDialogs(sos)
+    val active by sos.current.collectAsStateWithLifecycle()
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         contentColor = MaterialTheme.colorScheme.onBackground,
@@ -88,6 +93,7 @@ fun VaaniLinkNavHost(
             }
         },
         bottomBar = {
+            if (currentScreen !in listOf(Screen.Sos, Screen.Contacts, Screen.SosDiscovery))
             Column(Modifier.navigationBarsPadding().padding(horizontal = 14.dp, vertical = 6.dp)
                 .frostedPanel(RoundedCornerShape(28.dp)).padding(6.dp)) {
                 Row(Modifier.fillMaxWidth()) {
@@ -132,9 +138,22 @@ fun VaaniLinkNavHost(
                 exitTransition = { fadeOut(tween(115)) },
                 popEnterTransition = { fadeIn(tween(170)) },
                 popExitTransition = { fadeOut(tween(145)) + slideOutVertically(tween(160)) { it / 28 } }) {
+                composable(Screen.Sos.route) {
+                    SosScreen(sos, { navController.navigate(Screen.SosDiscovery.route) },
+                        { navController.navigate(Screen.Contacts.route) }, { navController.popBackStack() })
+                }
+                composable(Screen.Contacts.route) {
+                    ContactsScreen(sos)
+                }
+                composable(Screen.SosDiscovery.route) {
+                    val vm: DiscoveryViewModel = viewModel(factory = viewModelFactory)
+                    DiscoveryScreen(vm, { onRequestPermissions(requiredPermissions()) },
+                        { navController.popBackStack() }, forSos = true)
+                }
                 composable(Screen.Dashboard.route) {
                     val vm: DashboardViewModel = viewModel(factory = viewModelFactory)
                     DashboardScreen(
+                        hasSos = active != null,
                         viewModel = vm,
                         onNavigate = { route ->
                             navController.navigate(route) {

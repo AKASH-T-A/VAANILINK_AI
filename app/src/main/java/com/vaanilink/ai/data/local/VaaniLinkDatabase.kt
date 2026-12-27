@@ -29,12 +29,13 @@ import com.vaanilink.ai.data.local.entity.TransmissionHistoryEntity
         MLPredictionEntity::class,
         ExperimentEntity::class,
         ExperimentTrialEntity::class,
-        TransmissionHistoryEntity::class
+        TransmissionHistoryEntity::class, EmergencyAlert::class, EmergencyContact::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
 abstract class VaaniLinkDatabase : RoomDatabase() {
+    abstract fun emergencyDao(): EmergencyDao
     abstract fun messageDao(): MessageDao
     abstract fun deviceDao(): DeviceDao
     abstract fun networkMeasurementDao(): NetworkMeasurementDao
@@ -124,6 +125,18 @@ abstract class VaaniLinkDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""CREATE TABLE emergency_alerts (
+                    alertId TEXT NOT NULL PRIMARY KEY, senderId TEXT NOT NULL, recipientId TEXT NOT NULL,
+                    message TEXT NOT NULL, timestamp INTEGER NOT NULL, latitude REAL, longitude REAL, accuracy REAL,
+                    deliveryStatus TEXT NOT NULL, transportUsed TEXT, acknowledgementStatus INTEGER NOT NULL,
+                    received INTEGER NOT NULL, alertType TEXT NOT NULL, token INTEGER NOT NULL, attempts INTEGER NOT NULL)""")
+                db.execSQL("""CREATE TABLE emergency_contacts (
+                    number TEXT NOT NULL PRIMARY KEY, name TEXT NOT NULL, preferred INTEGER NOT NULL)""")
+            }
+        }
+
         fun getInstance(context: Context): VaaniLinkDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -131,7 +144,7 @@ abstract class VaaniLinkDatabase : RoomDatabase() {
                     VaaniLinkDatabase::class.java,
                     "vaanilink_ai.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                     .build()
                     .also { INSTANCE = it }
             }

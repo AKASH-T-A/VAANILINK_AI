@@ -16,6 +16,9 @@ sealed class Screen(
     val title: String,
     val icon: ImageVector? = null
 ) {
+    data object Sos : Screen("sos", "Emergency SOS")
+    data object Contacts : Screen("emergency_contacts", "Emergency contacts")
+    data object SosDiscovery : Screen("sos_discovery", "Connect for SOS")
     data object Dashboard : Screen("dashboard", "Home", Icons.Rounded.Home)
     data object Discovery : Screen("discovery", "Devices", Icons.Rounded.Devices)
     data object Messaging : Screen("messaging", "Messages", Icons.Rounded.ChatBubbleOutline)
@@ -32,7 +35,7 @@ sealed class Screen(
 
         val allScreens: List<Screen>
             get() = listOf(
-                Dashboard,
+                Sos, Contacts, SosDiscovery, Dashboard,
                 Discovery,
                 Messaging,
                 AdaptiveLink,

@@ -52,3 +52,11 @@ Install the generated debug APK (`app/build/outputs/apk/debug/app-debug.apk`) on
 - [PROJECT_ARCHITECTURE.md](PROJECT_ARCHITECTURE.md)
 - [DEVELOPMENT_PROGRESS.md](DEVELOPMENT_PROGRESS.md)
 - [TESTING_REPORT.md](TESTING_REPORT.md)
+
+## Nearby Emergency SOS
+
+Open **Home > SOS**. Connect to a trusted phone running an SOS-capable build via **Find nearby devices**, return to SOS, and choose one recipient. Optionally include a one-time location. Wait three seconds and explicitly confirm. No alert is sent by the countdown. A receipt means the receiving app stored the alert. It does not mean a person saw it or help is on the way. Keep both apps open and connected. This feature does not contact emergency services.
+
+Use **Settings > Emergency contacts** to manage preferred numbers, enable notifications or practice locally without transmitting. Dial and draft SMS open another app for your confirmation and depend on cellular service. For a consenting second test phone, choose **Send a test instead** before confirming. Test frames omit location. Cancel stops retries and cannot undo information already shared.
+
+See the [architecture](PROJECT_ARCHITECTURE.md#emergency-sos) and [SOS verification report](SOS_TEST_REPORT.md).

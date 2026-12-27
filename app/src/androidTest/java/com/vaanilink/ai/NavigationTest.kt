@@ -9,6 +9,25 @@ class NavigationTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
     @Test
+    fun offlineSosPractice() {
+        compose.waitUntil(timeoutMillis = 10_000) {
+            compose.onAllNodesWithText("SOS  /  Emergency help").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("SOS  /  Emergency help").performClick()
+        compose.onNodeWithText("Ask for help?").assertIsDisplayed()
+        compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithText("Settings").performClick()
+        compose.onNodeWithText("Emergency contacts").performClick()
+        compose.onNodeWithText("Practice SOS on this phone").performScrollTo().performClick()
+        compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithText("Practice SOS on this phone").performClick()
+        compose.mainClock.advanceTimeBy(3500)
+        compose.onNodeWithText("Confirm practice").performClick()
+        compose.onNodeWithText("Practice complete").assertIsDisplayed()
+        compose.onNodeWithText("Done").performClick()
+    }
+
+    @Test
     fun mainTabsAndDisconnectedChat() {
         compose.waitUntil(timeoutMillis = 5_000) {
             compose.onAllNodesWithContentDescription("How to connect").fetchSemanticsNodes().isNotEmpty()

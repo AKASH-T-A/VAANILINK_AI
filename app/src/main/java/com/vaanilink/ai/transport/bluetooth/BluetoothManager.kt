@@ -107,7 +107,7 @@ class BluetoothManager(
         onConnected = { socket, remoteName, remoteAddress, connectionTimeMs, roleLabel ->
             discovery.markConnectedDevice(remoteAddress, connected = true)
             val session = java.util.UUID.randomUUID().toString()
-            messageService.attachSocket(socket)
+            messageService.attachSocket(socket, session)
             _state.update { current ->
                 val matchedRssi = discovery.devices.value
                     .firstOrNull { it.address == remoteAddress }
@@ -343,6 +343,8 @@ class BluetoothManager(
             else current
         }
     }
+
+    override suspend fun sendOnSession(key: String, frame: String) = messageService.sendOnSession(key, frame)
 
     override suspend fun sendEncodedFrame(encodedFrame: String): Boolean {
         if (_state.value.connectionState != TransportConnectionState.CONNECTED) {

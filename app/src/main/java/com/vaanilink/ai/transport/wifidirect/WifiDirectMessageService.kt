@@ -29,17 +29,19 @@ class WifiDirectMessageService(
         onDisconnected = onDisconnected
     )
 
-    fun attachSocket(tcpSocket: Socket) {
+    fun attachSocket(tcpSocket: Socket, key: String) {
         try {
             val input = tcpSocket.getInputStream()
             val output = tcpSocket.getOutputStream()
-            session.attach(input, output) {
+            session.attach(input, output, key) {
                 runCatching { tcpSocket.close() }
             }
         } catch (ioe: IOException) {
             onDisconnected("Failed to open Wi-Fi Direct socket streams: ${ioe.message}")
         }
     }
+
+    suspend fun sendOnSession(key: String, frame: String) = session.writeLine(frame, key)
 
     suspend fun sendEncodedFrame(encodedFrame: String): Boolean {
         return session.writeLine(encodedFrame)

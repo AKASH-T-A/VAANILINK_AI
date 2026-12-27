@@ -33,6 +33,8 @@ class MainActivity : ComponentActivity() {
 
         container = (application as VaaniLinkApp).container
 
+        if (savedInstanceState == null)
+            intent.getStringExtra(com.vaanilink.ai.sos.OPEN_ALERT)?.let { container.sos.open(it) }
         setContent {
             val themeMode by container.settingsRepository.themeMode.collectAsStateWithLifecycle()
 
@@ -55,6 +57,7 @@ class MainActivity : ComponentActivity() {
                     // Prepare Home underneath the intro so the first navigation frame never shows a blank window.
                     Box(if (launching) Modifier.clearAndSetSemantics {} else Modifier) {
                         VaaniLinkNavHost(
+                            sos = container.sos,
                             viewModelFactory = container.viewModelFactory,
                             onRequestPermissions = { permissions ->
                                 permissionLauncher.launch(permissions.toTypedArray())
@@ -68,6 +71,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        intent.getStringExtra(com.vaanilink.ai.sos.OPEN_ALERT)?.let { container.sos.open(it) }
     }
 
     override fun onResume() {
